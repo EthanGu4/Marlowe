@@ -55,6 +55,29 @@ Settings (scan interval, categories, rate limits) are in `marlowe/config.py` and
 overridden with `MARLOWE_*` environment variables or a `.env` file. Design choices and
 their evidence are recorded in [docs/decisions.md](docs/decisions.md).
 
+## Finding links with the LLM
+
+These research commands read the markets export the scanner writes after every scan
+(`data/markets.parquet`) and keep their own database (`data/research.duckdb`), so they run
+while `marlowe scan` keeps going.
+
+```
+uv run marlowe candidates    # embed markets, build the queue of similar cross-event pairs
+uv run marlowe label         # hand-label pairs in the terminal (the answer key); q to stop
+uv run marlowe llm-label     # ask Claude to judge pairs from the front of the queue
+uv run marlowe report        # finder precision and recall against the hand labels
+```
+
+`candidates` embeds every active market with a small local model the first time (about half
+an hour on a laptop CPU) and only new or changed markets after that. `llm-label` uses the
+Message Batches API and costs real money: it stops before total recorded spend could pass
+`MARLOWE_LLM_BUDGET_DOLLARS` ($10 by default). It needs Claude API credentials: sign in with
+`ant auth login`, or put `ANTHROPIC_API_KEY=...` in `.env` (git-ignored). Set a matching spend
+limit in the Claude Console as a backstop.
+
+LLM answers are judgements, not links yet: none reaches the price checks or the paper desk
+until it has been verified.
+
 ## Development
 
 ```
