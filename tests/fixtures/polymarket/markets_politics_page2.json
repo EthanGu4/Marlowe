@@ -1,0 +1,34 @@
+{
+  "markets": [
+    {
+      "id": "559654",
+      "conditionId": "0x4c325469d9b516ef4e6b8f73a81a12607dec075e3c2fd454f91765aaeafc4760",
+      "question": "Will Pete Buttigieg win the 2028 Democratic presidential nomination?",
+      "description": "This market will resolve to “Yes” if the named individual wins and accepts the 2028 nomination of the Democratic Party for U.S. president. Otherwise, this market will resolve to “No”.\n\nThe resolution source for this market will be a consensus of official Democratic Party sources.\n\nAny replacement of the democratic nominee before election day will not change the resolution of the market.",
+      "endDate": "2028-11-08T04:59:00Z",
+      "outcomes": "[\"Yes\", \"No\"]",
+      "clobTokenIds": "[\"91031279171981959197361710127213577102576826515163085396576756946418341946256\", \"18494065527924073750217237765784380365430319396356251245973222791140100738948\"]",
+      "enableOrderBook": true,
+      "acceptingOrders": true,
+      "closed": false,
+      "feesEnabled": true,
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.05,
+        "takerOnly": true,
+        "rebateRate": 0.25
+      },
+      "events": [
+        {
+          "id": "30829",
+          "title": "Democratic Presidential Nominee 2028",
+          "slug": "democratic-presidential-nominee-2028"
+        }
+      ],
+      "volumeNum": 13343133.302202,
+      "orderPriceMinTickSize": 0.001,
+      "negRisk": true
+    }
+  ],
+  "next_cursor": null
+}
