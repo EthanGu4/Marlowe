@@ -1,0 +1,63 @@
+"""Venue-neutral market and price records passed between ingest, storage and checks."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+from fractions import Fraction
+
+from marlowe.money import Micros, MicroShares
+
+
+class Venue(StrEnum):
+    KALSHI = "kalshi"
+    POLYMARKET = "polymarket"
+
+
+def market_id(venue: Venue, venue_market_id: str) -> str:
+    """Marlowe's market key: the venue's own id, prefixed so ids never collide across venues."""
+    return f"{venue}:{venue_market_id}"
+
+
+@dataclass(frozen=True)
+class Market:
+    """A binary market and the rules it resolves by.
+
+    ``fee_rate`` is the venue's own fee parameter (Kalshi series ``fee_multiplier``,
+    Polymarket ``feeSchedule.rate``); ``checks/fees.py`` turns it into a fee.
+    """
+
+    id: str
+    venue: Venue
+    event_id: str
+    event_title: str
+    question: str
+    rules_text: str
+    category: str
+    close_ts: datetime
+    status: str
+    result: str | None
+    fee_rate: Fraction
+
+
+@dataclass(frozen=True)
+class PriceLevel:
+    """The best price on one side of a book and the size resting there."""
+
+    price: Micros
+    size: MicroShares
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """Top of book for both outcomes of one market at one moment (UTC).
+
+    Asks are what Marlowe may buy at; a missing level means nobody is quoting that side.
+    """
+
+    market_id: str
+    ts: datetime
+    yes_bid: PriceLevel | None
+    yes_ask: PriceLevel | None
+    no_bid: PriceLevel | None
+    no_ask: PriceLevel | None
+    volume: MicroShares | None
