@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     polymarket_gamma_url: str = "https://gamma-api.polymarket.com"
     polymarket_clob_url: str = "https://clob.polymarket.com"
 
+    # Kalshi paging and caching
+    kalshi_series_refresh_seconds: float = Field(default=6 * 3600, gt=0)
+    kalshi_max_event_pages: int = Field(default=1000, gt=0)
+
     # HTTP behaviour: per-venue request budget, timeouts and retry backoff
     http_timeout_seconds: float = Field(default=20.0, gt=0)
     http_max_retries: int = Field(default=5, ge=0)
