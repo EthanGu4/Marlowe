@@ -103,11 +103,80 @@ flagged when its net edge per share beats `MARLOWE_FLAG_BUFFER_DOLLARS` (1c) at 
 at least `MARLOWE_FLAG_MIN_SHARES` (10). Old scans are checked with current links and rules;
 links whose rules changed since verification are skipped, not misapplied.
 
-## Kalshi request rate (2026-12-22)
+## 2026-12-22: Kalshi request rate of 4 per second
 
-**Decision:** default to 4 requests/second against Kalshi, down from 10.
+**Decision.** default to 4 requests/second against Kalshi, down from 10.
 
-**Why:** unauthenticated, 10 rps drew bursts of HTTP 429 at the start of every scan. With 4 rps
+**Why.** unauthenticated, 10 rps drew bursts of HTTP 429 at the start of every scan. With 4 rps
 set through `.env`, 47 overnight scans (2026-12-22, 08:43 to 12:33 UTC) stored every Kalshi market
 without a failed venue. The Kalshi half of a scan takes about 2 minutes at this rate, still inside
 the 5-minute interval.
+
+## 2026-12-22: Research data lives apart from the scanner's database
+
+**Decision.** the scanner exports the markets table to `data/markets.parquet` after every scan.
+Candidates, hand labels and LLM judgements live in a second database, `data/research.duckdb`.
+
+**Why.** DuckDB allows one writing process per database file, and the scanner holds
+`marlowe.duckdb` open around the clock. Labeling 200 pairs takes hours; stopping the scanner for
+that would leave gaps in the price history. With the split, research commands never open the
+scanner's database. The export is swapped in atomically, and on Windows a swap that collides
+with a reader is skipped with a warning and redone next scan.
+
+## 2026-12-22: Candidate pairs by embedding
+
+**Decision.** embed each market's question plus rules with `all-MiniLM-L6-v2` (local, CPU) and
+take each market's 5 nearest neighbours with cosine similarity of at least 0.6, keeping only
+pairs from different events, in the same category group (Kalshi's Elections counts as
+Politics), closing within 45 days of each other. Cross-venue pairs go first in the queue, then
+by similarity.
+
+**Why.** same-event links are already structural. The links worth an LLM call are the ones the
+venues never state, and those pairs read alike, so nearest neighbours are a cheap high-recall
+shortlist. Search is exact (blocked matrix products), so there is no approximate index to tune.
+
+**Measured.** embedding all ~125,000 active markets takes about 27 minutes on this laptop (16
+threads). Cutting the input to 128 tokens was only 1.5x faster and changed 20% of nearest
+neighbours, so the model keeps its 256-token window. Vectors are cached by market, rules hash
+and model, so later runs embed only new or edited markets.
+
+## 2026-12-22: LLM judging through Message Batches under a hard cap
+
+**Decision.** Claude Opus 5.5 at medium effort judges each pair through the Message Batches API,
+returning one relation, a confidence, verbatim quotes from each market and a sentence of
+reasoning, enforced by structured outputs and validated again with Pydantic. The user chose
+Opus for accuracy and a $10 cap.
+
+**Why and how.**
+- Batches cost half the normal price; results within the hour are fine for this study.
+- The cap is checked before every batch against spend already recorded, plus the worst case of
+  every uncollected batch, plus the worst case of the new one. A request's worst case prices
+  the prompt's UTF-8 bytes plus a fixed allowance at the dearest input rate, and `max_tokens` at
+  the output rate (a token covers at least one byte). Spend can therefore never pass the cap,
+  even if a run dies halfway; the next run collects the batch it left behind.
+- At about 1 to 1.5 cents a pair, $10 covers roughly 700 to 1,500 pairs, not the whole queue.
+  So the queue order (cross-venue first) decides what gets judged.
+- Every quote must appear in its market's text (case and whitespace aside), and a claimed link
+  must quote both markets; otherwise the evaluation and pipeline treat the answer as no link.
+- Refusals, truncations and invalid answers were billed, so they are stored and never re-sent.
+  Errored or expired requests were not, so they are retried.
+- Server-side refusal fallbacks are not used: the Batches API rejects them.
+- Cache keys are both rules hashes, the model and a prompt version, so an edited rule or a
+  changed prompt never reuses a stale answer.
+
+**Unverified.** the per-token prices in `config.py` come from Anthropic's pricing table as
+cached in the Claude API reference on 2026-11-03. Check them against the live pricing page
+before a large run.
+
+## 2026-12-22: How the finder is evaluated
+
+**Decision.** hand labels are a seeded uniform sample of 200 pairs from the first 1,000 in the
+candidate queue, which is the same population the LLM judges. Precision and recall count a
+link as right only if the relation matches exactly, direction included, and come with 95%
+Wilson intervals. A judgement counts only if it was made against the same rules as the label.
+
+**Why.** a sample from the judged population makes the measured precision and recall hold for
+what the finder actually sees. Calling "A implies B" as "B implies A" would buy the wrong
+bundle, so it is not partly right. With about 200 labels and few true links among them, the
+intervals will be wide, and the writeup should say so.
+
