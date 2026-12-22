@@ -6,7 +6,7 @@ import pytest
 
 from marlowe.ingest.kalshi import KalshiSource, to_snapshot
 from marlowe.ingest.kalshi_schema import KalshiEventsPage
-from marlowe.market_data import PriceLevel, Venue
+from marlowe.market_data import PriceLevel, Strike, StrikeType, Venue
 from marlowe.money import parse_dollars, parse_shares
 from tests.fixtures.loader import load_fixture
 from tests.ingest.fakes import fake_client
@@ -56,6 +56,16 @@ async def test_scan_builds_market_from_event_and_series() -> None:
     assert market.result is None
     assert market.close_ts.tzinfo is UTC
     assert "Mahomes" in market.rules_text
+    assert market.strike == Strike(StrikeType.GREATER, 49999.5, None)
+    assert market.exclusive_event is False
+
+
+async def test_named_outcomes_have_no_strike() -> None:
+    result = await _source(["Elections"]).scan()
+    pope = result.markets[0]
+    assert pope.strike is None  # "custom" strike: the outcome is a name
+    assert pope.exclusive_event is True
+    assert pope.outcome_label
 
 
 async def test_series_list_is_cached_between_scans() -> None:

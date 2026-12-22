@@ -72,6 +72,9 @@ async def test_market_takes_event_rules_and_fee_rate() -> None:
     assert market.fee_rate == Fraction(5, 100)
     assert market.rules_text
     assert market.close_ts.tzinfo is UTC
+    assert market.outcome_label == "Gavin Newsom"
+    assert market.exclusive_event is True  # negRisk: one nominee wins
+    assert market.strike is None
 
 
 def test_fee_free_market_has_zero_rate() -> None:

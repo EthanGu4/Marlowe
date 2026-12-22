@@ -39,6 +39,8 @@ class GammaMarket(BaseModel):
     fees_enabled: bool = Field(alias="feesEnabled")
     fee_schedule: GammaFeeSchedule | None = Field(alias="feeSchedule", default=None)
     events: list[GammaEvent] = []
+    group_item_title: str | None = Field(alias="groupItemTitle", default=None)
+    neg_risk: bool = Field(alias="negRisk", default=False)
 
     @field_validator("outcomes", "clob_token_ids", mode="before")
     @classmethod

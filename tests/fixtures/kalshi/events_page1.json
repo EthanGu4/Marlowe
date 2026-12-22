@@ -25,7 +25,9 @@
           "no_bid_dollars": "0.0600",
           "no_ask_dollars": "0.1500",
           "volume_fp": "10.60",
-          "last_price_dollars": "0.9100"
+          "last_price_dollars": "0.9100",
+          "strike_type": "greater",
+          "floor_strike": 49999.5
         },
         {
           "ticker": "KXNFLCAREERPASSYDS-PMAHOMES-60000",
@@ -44,7 +46,9 @@
           "no_bid_dollars": "0.2700",
           "no_ask_dollars": "0.3600",
           "volume_fp": "8.00",
-          "last_price_dollars": "0.0700"
+          "last_price_dollars": "0.0700",
+          "strike_type": "greater",
+          "floor_strike": 59999.5
         },
         {
           "ticker": "KXNFLCAREERPASSYDS-PMAHOMES-40000",
@@ -63,7 +67,9 @@
           "no_bid_dollars": "0.0000",
           "no_ask_dollars": "0.0400",
           "volume_fp": "2.00",
-          "last_price_dollars": "0.9400"
+          "last_price_dollars": "0.9400",
+          "strike_type": "greater",
+          "floor_strike": 39999.5
         }
       ],
       "mutually_exclusive": false,
@@ -113,7 +119,9 @@
           "no_bid_dollars": "0.9600",
           "no_ask_dollars": "0.9700",
           "volume_fp": "9437.65",
-          "last_price_dollars": "0.0600"
+          "last_price_dollars": "0.0600",
+          "strike_type": "less",
+          "cap_strike": 0.1
         }
       ],
       "mutually_exclusive": true,

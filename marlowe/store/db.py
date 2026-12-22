@@ -1,8 +1,8 @@
 """DuckDB connection, schema migration and the markets table.
 
-The schema lives in ``schema.sql``. ``migrate`` runs it on every start (its statements are
-idempotent) and records the schema version, so a later change can add an ``ALTER`` step keyed
-on the version it upgrades from.
+The schema lives in ``schema.sql``, which always describes the latest version and creates
+any missing table. A database made by older code is brought up to date by the steps in
+``MIGRATIONS``, each keyed by the version it upgrades from.
 """
 
 import logging
@@ -21,7 +21,18 @@ from marlowe.market_data import Market
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+MIGRATIONS: dict[int, list[str]] = {
+    # 1 -> 2: market structure for structural links (ladders and exclusive events).
+    1: [
+        "ALTER TABLE markets ADD COLUMN IF NOT EXISTS outcome_label VARCHAR DEFAULT ''",
+        "ALTER TABLE markets ADD COLUMN IF NOT EXISTS exclusive_event BOOLEAN DEFAULT false",
+        "ALTER TABLE markets ADD COLUMN IF NOT EXISTS strike_type VARCHAR",
+        "ALTER TABLE markets ADD COLUMN IF NOT EXISTS floor_strike DOUBLE",
+        "ALTER TABLE markets ADD COLUMN IF NOT EXISTS cap_strike DOUBLE",
+    ],
+}
 
 
 def connect(database_path: Path) -> duckdb.DuckDBPyConnection:
@@ -32,22 +43,37 @@ def connect(database_path: Path) -> duckdb.DuckDBPyConnection:
     return connection
 
 
+def _record_version(connection: duckdb.DuckDBPyConnection, version: int) -> None:
+    connection.execute(
+        "INSERT INTO schema_version VALUES (?, current_timestamp AT TIME ZONE 'UTC')", [version]
+    )
+
+
 def migrate(connection: duckdb.DuckDBPyConnection) -> None:
-    """Create any missing tables and record the current schema version."""
+    """Create any missing tables, then upgrade an older database one version at a time."""
     schema = files("marlowe.store").joinpath("schema.sql").read_text(encoding="utf-8")
-    connection.execute(schema)
-    # fetchall, not fetchone: DuckDB refuses new work while a result is half-read.
-    [(current,)] = connection.execute("SELECT max(version) FROM schema_version").fetchall()
-    if current is None:
-        connection.execute(
-            "INSERT INTO schema_version VALUES (?, current_timestamp AT TIME ZONE 'UTC')",
-            [SCHEMA_VERSION],
-        )
-        logger.info("Initialised database schema at version %d", SCHEMA_VERSION)
-    elif current != SCHEMA_VERSION:
-        raise RuntimeError(
-            f"database is at schema version {current}, code expects {SCHEMA_VERSION}"
-        )
+    connection.execute("BEGIN TRANSACTION")
+    try:
+        connection.execute(schema)
+        # fetchall, not fetchone: DuckDB refuses new work while a result is half-read.
+        [(current,)] = connection.execute("SELECT max(version) FROM schema_version").fetchall()
+        if current is None:
+            _record_version(connection, SCHEMA_VERSION)
+            logger.info("Initialised database schema at version %d", SCHEMA_VERSION)
+        elif current > SCHEMA_VERSION:
+            raise RuntimeError(
+                f"database is at schema version {current}, newer than this code ({SCHEMA_VERSION})"
+            )
+        while current is not None and current < SCHEMA_VERSION:
+            for statement in MIGRATIONS[current]:
+                connection.execute(statement)
+            current += 1
+            _record_version(connection, current)
+            logger.info("Migrated database schema to version %d", current)
+        connection.execute("COMMIT")
+    except Exception:
+        connection.execute("ROLLBACK")
+        raise
 
 
 def _decimal_text(value: Fraction) -> str:
@@ -79,6 +105,11 @@ def upsert_markets(
                 "status": market.status,
                 "result": market.result,
                 "fee_rate": _decimal_text(market.fee_rate),
+                "outcome_label": market.outcome_label,
+                "exclusive_event": market.exclusive_event,
+                "strike_type": str(market.strike.type) if market.strike else None,
+                "floor_strike": market.strike.floor if market.strike else None,
+                "cap_strike": market.strike.cap if market.strike else None,
             }
             for market in markets
         ],
@@ -95,6 +126,11 @@ def upsert_markets(
             "status": pl.String,
             "result": pl.String,
             "fee_rate": pl.String,
+            "outcome_label": pl.String,
+            "exclusive_event": pl.Boolean,
+            "strike_type": pl.String,
+            "floor_strike": pl.Float64,
+            "cap_strike": pl.Float64,
         },
     )
     if frame.is_empty():
@@ -103,9 +139,14 @@ def upsert_markets(
     try:
         connection.execute(
             """
-            INSERT INTO markets
+            INSERT INTO markets (
+                id, venue, event_id, event_title, question, rules_text, rules_hash, category,
+                close_ts, status, result, fee_rate, first_seen_ts, updated_ts,
+                outcome_label, exclusive_event, strike_type, floor_strike, cap_strike
+            )
             SELECT id, venue, event_id, event_title, question, rules_text, rules_hash, category,
-                   close_ts, status, result, CAST(fee_rate AS DECIMAL(12, 6)), ?, ?
+                   close_ts, status, result, CAST(fee_rate AS DECIMAL(12, 6)), ?, ?,
+                   outcome_label, exclusive_event, strike_type, floor_strike, cap_strike
             FROM incoming_markets
             ON CONFLICT (id) DO UPDATE SET
                 event_title = excluded.event_title,
@@ -117,7 +158,12 @@ def upsert_markets(
                 status = excluded.status,
                 result = excluded.result,
                 fee_rate = excluded.fee_rate,
-                updated_ts = excluded.updated_ts
+                updated_ts = excluded.updated_ts,
+                outcome_label = excluded.outcome_label,
+                exclusive_event = excluded.exclusive_event,
+                strike_type = excluded.strike_type,
+                floor_strike = excluded.floor_strike,
+                cap_strike = excluded.cap_strike
             """,
             [stored_ts, stored_ts],
         )

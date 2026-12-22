@@ -19,12 +19,35 @@ def market_id(venue: Venue, venue_market_id: str) -> str:
     return f"{venue}:{venue_market_id}"
 
 
+class StrikeType(StrEnum):
+    """How a numeric market's Yes outcome relates to its strike (Kalshi ``strike_type``)."""
+
+    GREATER = "greater"  # value > floor
+    GREATER_OR_EQUAL = "greater_or_equal"  # value >= floor
+    LESS = "less"  # value < cap
+    LESS_OR_EQUAL = "less_or_equal"  # value <= cap
+    BETWEEN = "between"  # floor <= value <= cap, as Kalshi defines its buckets
+
+
+@dataclass(frozen=True)
+class Strike:
+    """The numeric condition a ladder market resolves Yes on."""
+
+    type: StrikeType
+    floor: float | None
+    cap: float | None
+
+
 @dataclass(frozen=True)
 class Market:
     """A binary market and the rules it resolves by.
 
     ``fee_rate`` is the venue's own fee parameter (Kalshi series ``fee_multiplier``,
     Polymarket ``feeSchedule.rate``); ``checks/fees.py`` turns it into a fee.
+
+    ``outcome_label`` is what distinguishes this market within its event ("Atlanta", "800+
+    strikeouts"). ``exclusive_event`` means the venue guarantees at most one market in the
+    event resolves Yes (Kalshi ``mutually_exclusive``, Polymarket ``negRisk``).
     """
 
     id: str
@@ -38,6 +61,9 @@ class Market:
     status: str
     result: str | None
     fee_rate: Fraction
+    outcome_label: str
+    exclusive_event: bool
+    strike: Strike | None
 
     @property
     def rules_hash(self) -> str:

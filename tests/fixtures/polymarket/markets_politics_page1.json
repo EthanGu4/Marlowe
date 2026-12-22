@@ -27,7 +27,8 @@
       ],
       "volumeNum": 29628651.118721,
       "orderPriceMinTickSize": 0.001,
-      "negRisk": true
+      "negRisk": true,
+      "groupItemTitle": "Gavin Newsom"
     },
     {
       "id": "559653",
@@ -56,7 +57,8 @@
       ],
       "volumeNum": 17611703.109944,
       "orderPriceMinTickSize": 0.001,
-      "negRisk": true
+      "negRisk": true,
+      "groupItemTitle": "Alexandria Ocasio-Cortez"
     }
   ],
   "next_cursor": "politics-page-2"
