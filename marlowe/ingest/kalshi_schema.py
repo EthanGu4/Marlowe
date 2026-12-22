@@ -44,6 +44,9 @@ class KalshiMarket(BaseModel):
     yes_ask_dollars: str
     yes_ask_size_fp: str
     volume_fp: str
+    strike_type: str | None = None
+    floor_strike: float | None = None
+    cap_strike: float | None = None
 
 
 class KalshiEvent(BaseModel):

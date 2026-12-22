@@ -19,7 +19,15 @@ from marlowe.ingest.kalshi_schema import (
     KalshiSeriesList,
 )
 from marlowe.ingest.source import VenueScan
-from marlowe.market_data import Market, PriceLevel, Snapshot, Venue, market_id
+from marlowe.market_data import (
+    Market,
+    PriceLevel,
+    Snapshot,
+    Strike,
+    StrikeType,
+    Venue,
+    market_id,
+)
 from marlowe.money import ONE_DOLLAR, Micros, parse_dollars, parse_shares
 
 logger = logging.getLogger(__name__)
@@ -65,6 +73,13 @@ def to_snapshot(market: KalshiMarket, ts: datetime) -> Snapshot:
     )
 
 
+def to_strike(market: KalshiMarket) -> Strike | None:
+    """The numeric strike of a ladder market; None for named or structured outcomes."""
+    if market.strike_type not in set(StrikeType):
+        return None  # "custom" (a name) and "structured" (dates, etc.) carry no numbers
+    return Strike(StrikeType(market.strike_type), market.floor_strike, market.cap_strike)
+
+
 def to_market(event: KalshiEvent, market: KalshiMarket, series: KalshiSeries) -> Market:
     """Convert a Kalshi market, with its event and series, into a Marlowe market."""
     question = f"{event.title}: {market.yes_sub_title}" if market.yes_sub_title else event.title
@@ -81,6 +96,9 @@ def to_market(event: KalshiEvent, market: KalshiMarket, series: KalshiSeries) ->
         status=market.status,
         result=market.result or None,
         fee_rate=Fraction(str(series.fee_multiplier)),
+        outcome_label=market.yes_sub_title,
+        exclusive_event=event.mutually_exclusive,
+        strike=to_strike(market),
     )
 
 
