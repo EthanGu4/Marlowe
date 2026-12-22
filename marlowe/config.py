@@ -7,8 +7,9 @@ limits. Override any field with an environment variable named ``MARLOWE_<FIELD_N
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -61,6 +62,27 @@ class Settings(BaseSettings):
     label_pool_size: int = Field(default=1000, gt=0)
     label_target: int = Field(default=200, gt=0)
     label_seed: int = 7
+
+    # LLM link labeling through Claude's Message Batches API (half price, results within 24h).
+    # The budget is a hard cap on all labeling spend ever recorded in the research database.
+    # Opus 5.5 thinks on every request; effort sets how much, and max_tokens caps it.
+    llm_model: str = "claude-opus-5-5"
+    llm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    llm_max_tokens: int = Field(default=4000, gt=0)
+    llm_budget_dollars: Decimal = Field(default=Decimal("10"), ge=0)
+    llm_batch_size: int = Field(default=50, gt=0)
+    llm_poll_seconds: float = Field(default=30.0, gt=0)
+    llm_request_overhead_tokens: int = Field(default=1500, ge=0)  # schema and API framing
+    # Dollars per million tokens for llm_model, from Anthropic's model pricing table
+    # (https://platform.claude.com/docs/en/about-claude/pricing), checked 2026-12-22:
+    # Opus 5.5 input $4, output $20, 5-minute cache write 1.25x input, cache read $0.20.
+    llm_input_dollars_per_mtok: Decimal = Decimal("4")
+    llm_output_dollars_per_mtok: Decimal = Decimal("20")
+    llm_cache_write_dollars_per_mtok: Decimal = Decimal("5")
+    llm_cache_read_dollars_per_mtok: Decimal = Decimal("0.20")
+    llm_batch_price_factor: Decimal = Decimal("0.5")
+    # Read from ANTHROPIC_API_KEY (environment or .env). Unset: use an `ant auth login` profile.
+    anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
 
     # HTTP behaviour: per-venue request budget, timeouts and retry backoff
     http_timeout_seconds: float = Field(default=20.0, gt=0)
