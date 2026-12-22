@@ -29,7 +29,9 @@ CREATE TABLE IF NOT EXISTS markets (
     exclusive_event BOOLEAN NOT NULL DEFAULT false, -- venue says at most one market is Yes
     strike_type     VARCHAR,                        -- ladder markets only, see StrikeType
     floor_strike    DOUBLE,
-    cap_strike      DOUBLE
+    cap_strike      DOUBLE,
+    -- added in schema version 3
+    underlying      VARCHAR NOT NULL DEFAULT ''     -- what a ladder's strike measures
 );
 
 -- A claimed rule between two markets. For "implies", market_a implies market_b; for

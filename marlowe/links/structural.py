@@ -4,7 +4,9 @@ Two kinds, both within a single venue event:
 
 * **Threshold ladders.** Kalshi lists "50,000+ yards", "60,000+ yards" and so on as separate
   markets with numeric strikes. Clearing the higher bar means clearing the lower one, so the
-  higher rung *implies* the lower rung.
+  higher rung *implies* the lower rung. Only rungs on the same underlying compare: one
+  receiving-yards event holds a ladder per player, and "Bryant 60+" says nothing about
+  "Cook 40+".
 * **Exclusive events.** When the venue guarantees at most one market in an event resolves Yes
   (one Pope, one nominee), every pair of markets in it *excludes* each other.
 
@@ -12,11 +14,11 @@ Each link is then checked against the two markets' written terms (``verify.py``)
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from itertools import combinations
 
 from marlowe.links.link import Link, LinkSource, Relation
-from marlowe.links.verify import check_template_rules
+from marlowe.links.verify import MarketTerms, compare_terms
 from marlowe.market_data import Market, Strike, StrikeType
 
 _LOWER_BOUNDED = {StrikeType.GREATER, StrikeType.GREATER_OR_EQUAL}
@@ -27,6 +29,15 @@ def _by_event(markets: Iterable[Market]) -> dict[tuple[str, str], list[Market]]:
     groups: dict[tuple[str, str], list[Market]] = defaultdict(list)
     for market in markets:
         groups[(market.venue, market.event_id)].append(market)
+    return groups
+
+
+def _by_ladder(markets: Iterable[Market]) -> dict[tuple[str, str, str], list[Market]]:
+    """Numeric markets grouped by venue, event and underlying: one group per real ladder."""
+    groups: dict[tuple[str, str, str], list[Market]] = defaultdict(list)
+    for market in markets:
+        if market.strike is not None:
+            groups[(market.venue, market.event_id, market.underlying)].append(market)
     return groups
 
 
@@ -52,8 +63,10 @@ def strike_implies(a: Strike, b: Strike) -> bool:
     return False
 
 
-def _structural_link(stronger: Market, weaker: Market, relation: Relation) -> Link:
-    rules = check_template_rules(stronger, weaker)
+def _structural_link(
+    stronger: Market, weaker: Market, relation: Relation, terms: Mapping[str, MarketTerms]
+) -> Link:
+    rules = compare_terms(terms[stronger.id], terms[weaker.id])
     return Link(
         market_a=stronger.id,
         market_b=weaker.id,
@@ -67,19 +80,25 @@ def _structural_link(stronger: Market, weaker: Market, relation: Relation) -> Li
     )
 
 
+def _terms_by_id(markets: Iterable[Market], *, allow_names: bool) -> dict[str, MarketTerms]:
+    return {market.id: MarketTerms.of(market, allow_names=allow_names) for market in markets}
+
+
 def find_ladder_links(markets: Iterable[Market]) -> Iterator[Link]:
     """``implies`` links between every pair of rungs in each numeric ladder event.
 
     Every pair, not just neighbours: a rung with a wide spread can hide a mispricing between
     the rungs either side of it.
     """
-    for event_markets in _by_event(markets).values():
-        rungs = [(market, market.strike) for market in event_markets if market.strike]
+    for ladder in _by_ladder(markets).values():
+        # Ladder rungs may differ only in their numbers.
+        terms = _terms_by_id(ladder, allow_names=False)
+        rungs = [(market, market.strike) for market in ladder if market.strike]
         for (a, strike_a), (b, strike_b) in combinations(rungs, 2):
             if strike_implies(strike_a, strike_b):
-                yield _structural_link(a, b, Relation.IMPLIES)
+                yield _structural_link(a, b, Relation.IMPLIES, terms)
             elif strike_implies(strike_b, strike_a):
-                yield _structural_link(b, a, Relation.IMPLIES)
+                yield _structural_link(b, a, Relation.IMPLIES, terms)
 
 
 def find_exclusive_links(markets: Iterable[Market]) -> Iterator[Link]:
@@ -89,8 +108,10 @@ def find_exclusive_links(markets: Iterable[Market]) -> Iterator[Link]:
             (market for market in event_markets if market.exclusive_event),
             key=lambda market: market.id,
         )
+        # Candidates in one exclusive event may also differ in their names.
+        terms = _terms_by_id(members, allow_names=True)
         for a, b in combinations(members, 2):
-            yield _structural_link(a, b, Relation.EXCLUDES)
+            yield _structural_link(a, b, Relation.EXCLUDES, terms)
 
 
 def find_structural_links(markets: Iterable[Market]) -> list[Link]:

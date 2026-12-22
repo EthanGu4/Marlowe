@@ -89,6 +89,7 @@ def to_market(market: GammaMarket, category: str, rate: Fraction) -> Market:
         outcome_label=market.group_item_title or market.question,
         exclusive_event=market.neg_risk,
         strike=None,
+        underlying="",
     )
 
 

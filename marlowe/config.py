@@ -4,6 +4,7 @@ Every tunable number lives here so the rest of the code never hard-codes interva
 limits. Override any field with an environment variable named ``MARLOWE_<FIELD_NAME>``.
 """
 
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 
@@ -31,6 +32,11 @@ class Settings(BaseSettings):
     kalshi_base_url: str = "https://api.elections.kalshi.com/trade-api/v2"
     polymarket_gamma_url: str = "https://gamma-api.polymarket.com"
     polymarket_clob_url: str = "https://clob.polymarket.com"
+
+    # Violation flags: net edge per share must beat the buffer at a bundle of at least this
+    # many shares. Smaller edges are still recorded, for the funnel.
+    flag_buffer_dollars: Decimal = Field(default=Decimal("0.01"), ge=0)
+    flag_min_shares: Decimal = Field(default=Decimal("10"), gt=0)
 
     # Kalshi paging and caching
     kalshi_series_refresh_seconds: float = Field(default=6 * 3600, gt=0)

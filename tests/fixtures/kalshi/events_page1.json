@@ -27,7 +27,10 @@
           "volume_fp": "10.60",
           "last_price_dollars": "0.9100",
           "strike_type": "greater",
-          "floor_strike": 49999.5
+          "floor_strike": 49999.5,
+          "custom_strike": {
+            "football_player": "5f7253fb-e48e-44ff-9a51-4cd8e1893f68"
+          }
         },
         {
           "ticker": "KXNFLCAREERPASSYDS-PMAHOMES-60000",
@@ -48,7 +51,10 @@
           "volume_fp": "8.00",
           "last_price_dollars": "0.0700",
           "strike_type": "greater",
-          "floor_strike": 59999.5
+          "floor_strike": 59999.5,
+          "custom_strike": {
+            "football_player": "5f7253fb-e48e-44ff-9a51-4cd8e1893f68"
+          }
         },
         {
           "ticker": "KXNFLCAREERPASSYDS-PMAHOMES-40000",
@@ -69,7 +75,10 @@
           "volume_fp": "2.00",
           "last_price_dollars": "0.9400",
           "strike_type": "greater",
-          "floor_strike": 39999.5
+          "floor_strike": 39999.5,
+          "custom_strike": {
+            "football_player": "5f7253fb-e48e-44ff-9a51-4cd8e1893f68"
+          }
         }
       ],
       "mutually_exclusive": false,

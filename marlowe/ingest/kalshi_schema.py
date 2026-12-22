@@ -47,6 +47,7 @@ class KalshiMarket(BaseModel):
     strike_type: str | None = None
     floor_strike: float | None = None
     cap_strike: float | None = None
+    custom_strike: dict[str, str] | None = None  # e.g. {"football_player": "<id>"}
 
 
 class KalshiEvent(BaseModel):

@@ -97,21 +97,6 @@ def _leg(market: Market, outcome: Outcome, ask: PriceLevel, size: MicroShares) -
     )
 
 
-def gross_edge_per_share(
-    relation: Relation, snapshot_a: Snapshot, snapshot_b: Snapshot
-) -> Micros | None:
-    """$1 minus the two asks the bundle needs, before fees; None if either ask is missing.
-
-    Cheap enough to run on every link every scan. Fees and size only lower the edge, so a
-    pair with no gross edge can be skipped without the full ``check_pair``.
-    """
-    outcome_a, outcome_b = bundle_outcomes(relation)
-    ask_a, ask_b = _ask(snapshot_a, outcome_a), _ask(snapshot_b, outcome_b)
-    if ask_a is None or ask_b is None:
-        return None
-    return Micros(ONE_DOLLAR - ask_a.price - ask_b.price)
-
-
 def check_pair(
     link: Link,
     market_a: Market,

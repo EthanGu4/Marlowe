@@ -57,6 +57,7 @@ async def test_scan_builds_market_from_event_and_series() -> None:
     assert market.close_ts.tzinfo is UTC
     assert "Mahomes" in market.rules_text
     assert market.strike == Strike(StrikeType.GREATER, 49999.5, None)
+    assert "football_player" in market.underlying
     assert market.exclusive_event is False
 
 

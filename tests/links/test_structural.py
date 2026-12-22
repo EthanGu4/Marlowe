@@ -75,6 +75,14 @@ def test_ladders_never_cross_events() -> None:
     assert list(find_ladder_links([make_rung(50_000), other_event])) == []
 
 
+def test_ladders_never_mix_underlyings_within_an_event() -> None:
+    # One Kalshi receiving-yards event holds a ladder per player.
+    bryant = [replace(make_rung(y), id=f"kalshi:B-{y}", underlying="bryant") for y in (40, 60)]
+    cook = [replace(make_rung(y), id=f"kalshi:C-{y}", underlying="cook") for y in (20, 50)]
+    pairs = {(link.market_a, link.market_b) for link in find_ladder_links(bryant + cook)}
+    assert pairs == {("kalshi:B-60", "kalshi:B-40"), ("kalshi:C-50", "kalshi:C-20")}
+
+
 def test_exclusive_event_links_every_pair_once() -> None:
     names = ["Ann", "Bea", "Cid"]
     markets = [

@@ -7,3 +7,9 @@ def test_scan_command_is_registered() -> None:
     result = CliRunner().invoke(app, ["scan", "--help"])
     assert result.exit_code == 0
     assert "--once" in result.output
+
+
+def test_check_command_is_registered() -> None:
+    result = CliRunner().invoke(app, ["check", "--help"])
+    assert result.exit_code == 0
+    assert "check" in result.output

@@ -2,9 +2,10 @@
 
 Markets in one venue event are usually written from one template: two ladder rungs differ only
 in the strike ("at least 50,000 yards" vs "at least 60,000 yards"), two candidates only in the
-name. The check diffs question plus rules word by word and accepts only differences made of
-words from the two markets' own outcome labels ("50,000+ passing yards", "Gavin Newsom").
-Anything else (another source, date or edge case) leaves the link unverified for human review.
+name. The check compares question plus rules word by word and accepts only differences made
+of words from the two markets' own outcome labels: just their numbers for ladder rungs
+("50,000+ passing yards"), also their names for candidates ("Gavin Newsom"). Anything else
+(another player, source, date or edge case) leaves the link unverified for human review.
 
 The question is included because some venues keep the distinguishing detail there: Polymarket
 candidate markets share one description that says only "the named individual".
@@ -12,12 +13,11 @@ candidate markets share one description that says only "the named individual".
 
 import re
 from dataclasses import dataclass
-from difflib import SequenceMatcher
 
 from marlowe.market_data import Market
 
 _TOKEN = re.compile(r"\w+")
-_MAX_EVIDENCE_TOKENS = 12
+_EVIDENCE_WINDOW = 6  # words of context shown when terms differ
 
 
 @dataclass(frozen=True)
@@ -32,38 +32,58 @@ def _tokens(text: str) -> list[str]:
     return [token.lower() for token in _TOKEN.findall(text)]
 
 
-def _differing_tokens(text_a: str, text_b: str) -> tuple[list[str], list[str]]:
-    """Tokens of each text that the other text lacks, in order, via a word-level diff."""
-    tokens_a, tokens_b = _tokens(text_a), _tokens(text_b)
-    only_a: list[str] = []
-    only_b: list[str] = []
-    matcher = SequenceMatcher(None, tokens_a, tokens_b, autojunk=False)
-    for tag, a_start, a_end, b_start, b_end in matcher.get_opcodes():
-        if tag != "equal":
-            only_a.extend(tokens_a[a_start:a_end])
-            only_b.extend(tokens_b[b_start:b_end])
-    return only_a, only_b
+@dataclass(frozen=True)
+class MarketTerms:
+    """A market's question and rules as words, with and without its own label's words.
 
-
-def _shorten(tokens: list[str]) -> str:
-    text = " ".join(tokens[:_MAX_EVIDENCE_TOKENS])
-    return text + " ..." if len(tokens) > _MAX_EVIDENCE_TOKENS else text
-
-
-def _terms(market: Market) -> str:
-    return f"{market.question}\n{market.rules_text}"
-
-
-def check_template_rules(market_a: Market, market_b: Market) -> RulesCheck:
-    """Agree only if question and rules differ solely in words from the outcome labels.
-
-    Identical texts do not count: then nothing written says what separates the two markets.
+    Two template-made markets agree exactly when their skeletons (the words left after each
+    removes its own label words) are equal. Building terms once per market makes checking a
+    pair a tuple comparison, which matters for events with hundreds of markets.
     """
-    only_a, only_b = _differing_tokens(_terms(market_a), _terms(market_b))
-    if not only_a and not only_b:
+
+    label: str
+    words: tuple[str, ...]
+    skeleton: tuple[str, ...]
+    allowed: frozenset[str]
+
+    @classmethod
+    def of(cls, market: Market, *, allow_names: bool) -> "MarketTerms":
+        """With ``allow_names`` false only the label's numbers may differ (ladder rungs)."""
+        label_words = set(_tokens(market.outcome_label))
+        allowed = frozenset(
+            label_words if allow_names else {word for word in label_words if word.isdigit()}
+        )
+        words = tuple(_tokens(f"{market.question}\n{market.rules_text}"))
+        skeleton = tuple(word for word in words if word not in allowed)
+        return cls(market.outcome_label, words, skeleton, allowed)
+
+
+def compare_terms(terms_a: MarketTerms, terms_b: MarketTerms) -> RulesCheck:
+    """Agree only if the terms differ, and differ solely in words from the outcome labels.
+
+    Identical terms do not count: then nothing written says what separates the two markets.
+    """
+    if terms_a.words == terms_b.words:
         return RulesCheck(False, "terms are identical, so they do not state what differs")
-    allowed = set(_tokens(market_a.outcome_label)) | set(_tokens(market_b.outcome_label))
-    unexplained = [token for token in only_a + only_b if token not in allowed]
-    if unexplained:
-        return RulesCheck(False, f"terms also differ in: {_shorten(unexplained)}")
-    return RulesCheck(True, f"terms match apart from: {_shorten(only_a)} vs {_shorten(only_b)}")
+    if terms_a.skeleton == terms_b.skeleton:
+        return RulesCheck(
+            True, f"terms match apart from the labels {terms_a.label!r} / {terms_b.label!r}"
+        )
+    return RulesCheck(False, f"terms also differ near: {_first_divergence(terms_a, terms_b)}")
+
+
+def _first_divergence(terms_a: MarketTerms, terms_b: MarketTerms) -> str:
+    """The words where the two skeletons first part ways, for a reviewer. Linear time."""
+    words_a, words_b = terms_a.skeleton, terms_b.skeleton
+    pairs = zip(words_a, words_b, strict=False)  # stops at the shorter skeleton
+    start = next((i for i, (x, y) in enumerate(pairs) if x != y), min(len(words_a), len(words_b)))
+    end = start + _EVIDENCE_WINDOW
+    return f"{' '.join(terms_a.skeleton[start:end])!r} vs {' '.join(terms_b.skeleton[start:end])!r}"
+
+
+def check_template_rules(market_a: Market, market_b: Market, *, allow_names: bool) -> RulesCheck:
+    """Compare two markets' terms; see ``MarketTerms`` and ``compare_terms``."""
+    return compare_terms(
+        MarketTerms.of(market_a, allow_names=allow_names),
+        MarketTerms.of(market_b, allow_names=allow_names),
+    )

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from fractions import Fraction
+from functools import cached_property
 
 from marlowe.money import Micros, MicroShares
 
@@ -48,6 +49,9 @@ class Market:
     ``outcome_label`` is what distinguishes this market within its event ("Atlanta", "800+
     strikeouts"). ``exclusive_event`` means the venue guarantees at most one market in the
     event resolves Yes (Kalshi ``mutually_exclusive``, Polymarket ``negRisk``).
+
+    ``underlying`` names what a ladder market's strike is measured on, when one event holds
+    several (one receiving-yards event lists every player). Rungs compare only within it.
     """
 
     id: str
@@ -64,10 +68,14 @@ class Market:
     outcome_label: str
     exclusive_event: bool
     strike: Strike | None
+    underlying: str
 
-    @property
+    @cached_property
     def rules_hash(self) -> str:
-        """Fingerprint of the resolution rules. If the rules change, links must be rechecked."""
+        """Fingerprint of the resolution rules. If the rules change, links must be rechecked.
+
+        Cached: checks compare it for every link on every scan, millions of times a run.
+        """
         return hashlib.sha256(self.rules_text.encode("utf-8")).hexdigest()
 
 
