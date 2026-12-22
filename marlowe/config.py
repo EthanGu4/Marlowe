@@ -49,6 +49,14 @@ class Settings(BaseSettings):
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_batch_size: int = Field(default=64, gt=0)
 
+    # Candidate pairs: each market's nearest neighbours by embedding, from other events only
+    # (same-event links are structural), closing within the gap of each other, and in the same
+    # category group. Kalshi files elections apart from politics; Polymarket does not.
+    candidate_neighbors: int = Field(default=5, gt=0)
+    candidate_min_similarity: float = Field(default=0.6, ge=-1, le=1)
+    candidate_max_close_gap_days: int = Field(default=45, ge=0)
+    candidate_category_groups: dict[str, str] = {"Elections": "Politics"}
+
     # HTTP behaviour: per-venue request budget, timeouts and retry backoff
     http_timeout_seconds: float = Field(default=20.0, gt=0)
     http_max_retries: int = Field(default=5, ge=0)
