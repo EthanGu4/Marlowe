@@ -72,3 +72,11 @@ def test_upsert_updates_but_keeps_first_seen(connection: duckdb.DuckDBPyConnecti
 
 def test_upsert_of_nothing_writes_nothing(connection: duckdb.DuckDBPyConnection) -> None:
     assert upsert_markets(connection, [], SEEN) == 0
+
+
+def test_reopening_an_existing_database_leaves_it_writable(tmp_path: Path) -> None:
+    # Regression: the scanner crashed on restart because migrate() left a query half-read
+    # on an existing database, and DuckDB then refused the first market upsert.
+    connect(tmp_path / "db.duckdb").close()
+    reopened = connect(tmp_path / "db.duckdb")
+    assert upsert_markets(reopened, [MARKET], SEEN) == 1
