@@ -96,3 +96,26 @@ async def test_loop_survives_a_failed_scan(tmp_path: Path) -> None:
     )
     assert source.calls == 2
     assert connection.execute("SELECT count(*) FROM markets").fetchall() == [(1,)]
+
+
+async def test_loop_survives_a_failing_after_scan_step(tmp_path: Path) -> None:
+    async def no_sleep(seconds: float) -> None:
+        pass
+
+    calls: list[int] = []
+
+    def failing_checks() -> None:
+        calls.append(1)
+        raise RuntimeError("check crashed")
+
+    connection = connect(tmp_path / "db.duckdb")
+    await scan_forever(
+        [StaticSource(Venue.KALSHI)],
+        connection,
+        tmp_path / "snapshots",
+        interval_seconds=300,
+        after_scan=failing_checks,
+        max_scans=2,
+        sleep=no_sleep,
+    )
+    assert len(calls) == 2
