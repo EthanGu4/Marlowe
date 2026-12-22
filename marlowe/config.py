@@ -50,7 +50,8 @@ class Settings(BaseSettings):
     http_max_retries: int = Field(default=5, ge=0)
     http_backoff_base_seconds: float = Field(default=0.5, gt=0)
     http_backoff_max_seconds: float = Field(default=30.0, gt=0)
-    kalshi_requests_per_second: float = Field(default=10.0, gt=0)
+    # Kalshi answered HTTP 429 at 10 requests/second unauthenticated; 4 ran clean overnight.
+    kalshi_requests_per_second: float = Field(default=4.0, gt=0)
     polymarket_requests_per_second: float = Field(default=20.0, gt=0)
 
     @property
