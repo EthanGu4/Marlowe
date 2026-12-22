@@ -114,3 +114,11 @@ def test_upsert_stores_strike(connection: duckdb.DuckDBPyConnection) -> None:
     upsert_markets(connection, [ladder], SEEN)
     row = connection.execute("SELECT strike_type, floor_strike, cap_strike FROM markets")
     assert row.fetchone() == ("greater", 49999.5, None)
+
+
+def test_reopening_an_existing_database_leaves_it_writable(tmp_path: Path) -> None:
+    # Regression: the scanner crashed on restart because migrate() left a query half-read
+    # on an existing database, and DuckDB then refused the first market upsert.
+    connect(tmp_path / "db.duckdb").close()
+    reopened = connect(tmp_path / "db.duckdb")
+    assert upsert_markets(reopened, [MARKET], SEEN) == 1
