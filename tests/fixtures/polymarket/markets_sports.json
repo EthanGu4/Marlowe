@@ -22,7 +22,8 @@
       ],
       "volumeNum": null,
       "orderPriceMinTickSize": 0.001,
-      "negRisk": true
+      "negRisk": true,
+      "groupItemTitle": "Hannover 96"
     },
     {
       "id": "1059407",
@@ -51,7 +52,8 @@
       ],
       "volumeNum": 24318.472879000004,
       "orderPriceMinTickSize": 0.001,
-      "negRisk": false
+      "negRisk": false,
+      "groupItemTitle": "Alexandre Pantoja"
     }
   ],
   "next_cursor": null

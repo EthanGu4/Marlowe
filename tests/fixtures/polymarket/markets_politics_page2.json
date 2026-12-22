@@ -27,7 +27,8 @@
       ],
       "volumeNum": 13343133.302202,
       "orderPriceMinTickSize": 0.001,
-      "negRisk": true
+      "negRisk": true,
+      "groupItemTitle": "Pete Buttigieg"
     }
   ],
   "next_cursor": null

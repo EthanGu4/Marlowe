@@ -85,6 +85,10 @@ def to_market(market: GammaMarket, category: str, rate: Fraction) -> Market:
         status="active" if market.accepting_orders else "inactive",
         result=None,
         fee_rate=rate,
+        # In a negRisk event at most one market resolves Yes, e.g. one nominee per party.
+        outcome_label=market.group_item_title or market.question,
+        exclusive_event=market.neg_risk,
+        strike=None,
     )
 
 
