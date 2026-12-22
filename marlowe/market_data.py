@@ -1,5 +1,6 @@
 """Venue-neutral market and price records passed between ingest, storage and checks."""
 
+import hashlib
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -37,6 +38,11 @@ class Market:
     status: str
     result: str | None
     fee_rate: Fraction
+
+    @property
+    def rules_hash(self) -> str:
+        """Fingerprint of the resolution rules. If the rules change, links must be rechecked."""
+        return hashlib.sha256(self.rules_text.encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)
