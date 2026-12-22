@@ -7,7 +7,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from marlowe.market_data import Market, Venue
+from marlowe.market_data import Market, Strike, StrikeType, Venue
 from marlowe.store.db import SCHEMA_VERSION, connect, migrate, upsert_markets
 
 SEEN = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
@@ -24,6 +24,9 @@ MARKET = Market(
     status="active",
     result=None,
     fee_rate=Fraction(1, 2),
+    outcome_label="Atlanta",
+    exclusive_event=True,
+    strike=None,
 )
 
 
@@ -72,3 +75,42 @@ def test_upsert_updates_but_keeps_first_seen(connection: duckdb.DuckDBPyConnecti
 
 def test_upsert_of_nothing_writes_nothing(connection: duckdb.DuckDBPyConnection) -> None:
     assert upsert_markets(connection, [], SEEN) == 0
+
+
+VERSION_1_MARKETS = """
+CREATE TABLE schema_version (version INTEGER PRIMARY KEY, applied_ts TIMESTAMP NOT NULL);
+INSERT INTO schema_version VALUES (1, '2026-12-21 00:00:00');
+CREATE TABLE markets (
+    id VARCHAR PRIMARY KEY, venue VARCHAR NOT NULL, event_id VARCHAR NOT NULL,
+    event_title VARCHAR NOT NULL, question VARCHAR NOT NULL, rules_text VARCHAR NOT NULL,
+    rules_hash VARCHAR NOT NULL, category VARCHAR NOT NULL, close_ts TIMESTAMP NOT NULL,
+    status VARCHAR NOT NULL, result VARCHAR, fee_rate DECIMAL(12, 6) NOT NULL,
+    first_seen_ts TIMESTAMP NOT NULL, updated_ts TIMESTAMP NOT NULL
+);
+INSERT INTO markets VALUES ('kalshi:OLD', 'kalshi', 'E', 'Event', 'Q', 'R', 'h', 'Sports',
+    '2027-01-01', 'active', NULL, 1, '2026-12-21', '2026-12-21');
+"""
+
+
+def test_migrates_a_version_1_database_and_keeps_its_rows(tmp_path: Path) -> None:
+    path = tmp_path / "old.duckdb"
+    old = duckdb.connect(str(path))
+    old.execute(VERSION_1_MARKETS)
+    old.close()
+
+    connection = connect(path)
+    versions = connection.execute("SELECT version FROM schema_version ORDER BY 1").fetchall()
+    assert versions == [(1,), (2,)]
+    rows = connection.execute(
+        "SELECT id, outcome_label, exclusive_event, strike_type FROM markets"
+    ).fetchall()
+    assert rows == [("kalshi:OLD", "", False, None)]
+    # New code can write to the migrated table, whose new columns sit at the end.
+    assert upsert_markets(connection, [MARKET], SEEN) == 1
+
+
+def test_upsert_stores_strike(connection: duckdb.DuckDBPyConnection) -> None:
+    ladder = replace(MARKET, strike=Strike(StrikeType.GREATER, 49999.5, None))
+    upsert_markets(connection, [ladder], SEEN)
+    row = connection.execute("SELECT strike_type, floor_strike, cap_strike FROM markets")
+    assert row.fetchone() == ("greater", 49999.5, None)

@@ -1,6 +1,8 @@
 -- Marlowe DuckDB schema. All timestamps are UTC, stored as TIMESTAMP without a zone.
 -- Money columns are integer micro-dollars; size columns are integer micro-shares.
 -- Statements must stay idempotent: db.migrate() runs this file on every start.
+-- This file is always the latest schema. A change to an existing table also needs a step in
+-- db.MIGRATIONS so older databases catch up; new columns go at the end of their table.
 
 CREATE TABLE IF NOT EXISTS schema_version (
     version    INTEGER PRIMARY KEY,
@@ -21,5 +23,11 @@ CREATE TABLE IF NOT EXISTS markets (
     result        VARCHAR,
     fee_rate      DECIMAL(12, 6) NOT NULL,  -- venue's own fee parameter, see checks/fees.py
     first_seen_ts TIMESTAMP NOT NULL,
-    updated_ts    TIMESTAMP NOT NULL
+    updated_ts    TIMESTAMP NOT NULL,
+    -- added in schema version 2
+    outcome_label   VARCHAR NOT NULL DEFAULT '',   -- what sets this market apart in its event
+    exclusive_event BOOLEAN NOT NULL DEFAULT false, -- venue says at most one market is Yes
+    strike_type     VARCHAR,                        -- ladder markets only, see StrikeType
+    floor_strike    DOUBLE,
+    cap_strike      DOUBLE
 );
