@@ -69,9 +69,12 @@ def write_snapshots(
 
 
 def create_snapshots_view(connection: duckdb.DuckDBPyConnection, snapshots_dir: Path) -> None:
-    """Expose every snapshot file as the ``snapshots`` view (requires at least one file)."""
+    """Expose every snapshot file as the ``snapshots`` view (requires at least one file).
+
+    The view is temporary, so it also works on a read-only connection and is never saved.
+    """
     pattern = (snapshots_dir / "date=*" / "*.parquet").as_posix()
     connection.execute(
-        f"CREATE OR REPLACE VIEW snapshots AS "
+        f"CREATE OR REPLACE TEMP VIEW snapshots AS "
         f"SELECT * FROM read_parquet('{pattern}', hive_partitioning = true)"
     )

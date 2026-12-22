@@ -103,3 +103,14 @@ def test_empty_side_of_book_has_no_level() -> None:
     snapshot = to_snapshot(empty, datetime(2026, 12, 21, tzinfo=UTC))
     assert snapshot.yes_ask is None
     assert snapshot.no_bid is None
+
+
+async def test_series_with_another_primary_category_is_dropped() -> None:
+    def loose_filter_api(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/series":
+            return httpx.Response(200, json={"series": SERIES})  # ignores the category filter
+        return kalshi_api(request)
+
+    source = KalshiSource(fake_client(loose_filter_api), ["Sports"], 3600, max_pages=10)
+    result = await source.scan()
+    assert {market.category for market in result.markets} == {"Sports"}

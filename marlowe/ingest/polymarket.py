@@ -128,14 +128,21 @@ class PolymarketSource:
         books = await self._books([m.clob_token_ids or [] for m, _, _ in listed.values()])
         markets: list[Market] = []
         snapshots: list[Snapshot] = []
+        without_books = 0
         for market, category, rate in listed.values():
             yes_token, no_token = market.clob_token_ids or ["", ""]
             if yes_token not in books or no_token not in books:
-                logger.warning("No order book for %s; skipping this scan", market.condition_id)
+                without_books += 1
+                logger.debug("No order book for %s; skipping this scan", market.condition_id)
                 continue
             markets.append(to_market(market, category, rate))
             snapshots.append(to_snapshot(market, books[yes_token], books[no_token]))
-        logger.info("Polymarket: %d markets under tags %s", len(markets), self._tag_ids)
+        logger.info(
+            "Polymarket: %d markets under tags %s; %d listed without an order book",
+            len(markets),
+            self._tag_ids,
+            without_books,
+        )
         return VenueScan(Venue.POLYMARKET, markets, snapshots)
 
     async def _tag_label(self, tag_id: int) -> str:
