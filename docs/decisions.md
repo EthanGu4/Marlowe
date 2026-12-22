@@ -102,3 +102,12 @@ Marlowe cannot know a mispricing lasted through a gap it did not observe. A viol
 flagged when its net edge per share beats `MARLOWE_FLAG_BUFFER_DOLLARS` (1c) at a bundle of
 at least `MARLOWE_FLAG_MIN_SHARES` (10). Old scans are checked with current links and rules;
 links whose rules changed since verification are skipped, not misapplied.
+
+## Kalshi request rate (2026-12-22)
+
+**Decision:** default to 4 requests/second against Kalshi, down from 10.
+
+**Why:** unauthenticated, 10 rps drew bursts of HTTP 429 at the start of every scan. With 4 rps
+set through `.env`, 47 overnight scans (2026-12-22, 08:43 to 12:33 UTC) stored every Kalshi market
+without a failed venue. The Kalshi half of a scan takes about 2 minutes at this rate, still inside
+the 5-minute interval.
