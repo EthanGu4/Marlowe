@@ -10,6 +10,7 @@ import logging
 import time
 from contextlib import AsyncExitStack
 from datetime import timedelta
+from fractions import Fraction
 
 import duckdb
 import typer
@@ -25,11 +26,15 @@ from marlowe.labeling.sample import label_queue
 from marlowe.labeling.session import run_labeling
 from marlowe.links.candidates import CandidateFilter, find_candidates
 from marlowe.links.embed import SentenceTransformerEncoder, embed_markets
-from marlowe.money import parse_dollars, parse_shares
+from marlowe.links.llm_client import AnthropicBatchClient
+from marlowe.links.llm_cost import TokenPrices
+from marlowe.links.llm_label import LlmPlan, run_llm_labeling
+from marlowe.money import format_dollars, parse_dollars, parse_shares
 from marlowe.pipeline import StructuralLinks, check_new_scans
 from marlowe.store.candidates import load_candidates, replace_candidates
 from marlowe.store.db import connect, connect_research
 from marlowe.store.labels import load_labels, save_label
+from marlowe.store.llm import committed_spend
 from marlowe.store.markets import export_markets, read_market_export
 
 app = typer.Typer(help="Find and measure mispricings between linked prediction markets.")
@@ -221,6 +226,56 @@ def label() -> None:
     finally:
         research.close()
     typer.echo(f"Saved {saved} labels ({len(labeled) + saved} in total).")
+
+
+def _llm_plan(settings: Settings) -> LlmPlan:
+    return LlmPlan(
+        model=settings.llm_model,
+        effort=settings.llm_effort,
+        max_tokens=settings.llm_max_tokens,
+        batch_size=settings.llm_batch_size,
+        overhead_tokens=settings.llm_request_overhead_tokens,
+        poll_seconds=settings.llm_poll_seconds,
+        budget=parse_dollars(str(settings.llm_budget_dollars)),
+        prices=TokenPrices(
+            input=Fraction(settings.llm_input_dollars_per_mtok),
+            output=Fraction(settings.llm_output_dollars_per_mtok),
+            cache_write=Fraction(settings.llm_cache_write_dollars_per_mtok),
+            cache_read=Fraction(settings.llm_cache_read_dollars_per_mtok),
+            batch_factor=Fraction(settings.llm_batch_price_factor),
+        ),
+    )
+
+
+@app.command("llm-label")
+def llm_label(
+    limit: int = typer.Option(50, "--limit", min=0, help="Most new pairs to send this run."),
+) -> None:
+    """Ask Claude to judge candidate pairs, front of the queue first, within the budget.
+
+    Costs real money: every run stops before total recorded spend could pass
+    MARLOWE_LLM_BUDGET_DOLLARS. Waits for each batch (usually minutes, at most 24 hours);
+    if interrupted, the next run collects what was already sent.
+    """
+    settings = get_settings()
+    _configure_logging(settings.log_level)
+    plan = _llm_plan(settings)
+    markets = {m.id: m for m in read_market_export(settings.markets_export_path, active_only=False)}
+    key = settings.anthropic_api_key
+    client = AnthropicBatchClient(key.get_secret_value() if key else None)
+    research = connect_research(settings.research_database_path)
+    try:
+        summary = run_llm_labeling(
+            research, load_candidates(research), markets, client, plan, limit=limit
+        )
+        spent = committed_spend(research)
+    finally:
+        research.close()
+    typer.echo(
+        f"Sent {summary.sent} pairs, stored {summary.collected} answers; "
+        f"spent {format_dollars(spent)} of {format_dollars(plan.budget)}"
+        + (" (budget reached)" if summary.stopped_by_budget else "")
+    )
 
 
 if __name__ == "__main__":

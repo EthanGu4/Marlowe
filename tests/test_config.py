@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -24,3 +25,13 @@ def test_rejects_non_positive_interval(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MARLOWE_SCAN_INTERVAL_SECONDS", "0")
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_llm_budget_and_key_come_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MARLOWE_LLM_BUDGET_DOLLARS", "2.50")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    settings = Settings(_env_file=None)
+    assert settings.llm_budget_dollars == Decimal("2.50")
+    assert settings.anthropic_api_key is not None
+    assert settings.anthropic_api_key.get_secret_value() == "sk-test"
+    assert "sk-test" not in repr(settings)  # the key never shows up in logs or tracebacks
