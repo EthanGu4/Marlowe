@@ -17,7 +17,7 @@ The goal is a **measured study**, not profit: how much linked mispricing exists,
 5. **Fees on every leg,** all in `checks/fees.py` with source URL and date checked. Kalshi general taker fee: `ceil_to_cent(0.07 * C * P * (1 - P))`. Polymarket fees vary by market and venue.
 6. **A link is real only if the resolution rules agree.** Unverified links never reach the paper desk.
 7. **No lookahead.** The paper desk enters one snapshot after detection, at the prices then.
-8. **UTC everywhere;** money in integer cents, rounded exactly as the venue does.
+8. **UTC everywhere;** money in integer micro-dollars and sizes in integer micro-shares (`money.py`), rounded exactly as the venue does. Both venues quote below a cent; see `docs/decisions.md`.
 
 ## Code quality
 
