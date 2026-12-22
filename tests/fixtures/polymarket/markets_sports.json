@@ -1,0 +1,58 @@
+{
+  "markets": [
+    {
+      "id": "689015",
+      "conditionId": "0x44fc47fd9119de483a9feb4262c0a1e269ef83c8dff1ef0b00aa1e8051684d72",
+      "question": "Will Hannover 96 win on 2025-11-28?",
+      "description": "In the upcoming game, scheduled for November 28, 2025\nIf Hannover 96 wins, this market will resolve to \"Yes\".\nOtherwise, this market will resolve to \"No\".\nIf the game is postponed, this market will remain open until the game has been completed.\nIf the game is canceled entirely, with no make-up game, this market will resolve \"No\".\nThis market refers only to the outcome within the first 90 minutes of regular play plus stoppage time.",
+      "endDate": "2025-11-28T17:30:00Z",
+      "outcomes": "[\"Yes\", \"No\"]",
+      "clobTokenIds": "[\"79640504677574352512714797946381641948542580545347062350001865763244570166470\", \"115739075632329431497697667795173989169228626272778353400933599097484357679882\"]",
+      "enableOrderBook": true,
+      "acceptingOrders": true,
+      "closed": false,
+      "feesEnabled": false,
+      "feeSchedule": null,
+      "events": [
+        {
+          "id": "84383",
+          "title": "Hannover 96 vs. Karlsruher SC",
+          "slug": "bl2-h96-ksc-2025-11-28"
+        }
+      ],
+      "volumeNum": null,
+      "orderPriceMinTickSize": 0.001,
+      "negRisk": true
+    },
+    {
+      "id": "1059407",
+      "conditionId": "0x0fb843bf13b1b59c0349b5dbb0c10272d287db9aeac1f9ca8e966b4f6588e034",
+      "question": "Will Alexandre Pantoja become UFC champion in 2026?",
+      "description": "This market will resolve to “Yes” if the listed fighter becomes champion of any UFC division between January 1, 2026 and December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to “No”.\n\nOnly official UFC division champions will count. Interim champions will not count.\n\nThe primary resolution source for this market will be official information from the UFC (https://www.ufc.com/athletes); however, a consensus of credible reporting may also be used.",
+      "endDate": "2027-01-01T04:59:00Z",
+      "outcomes": "[\"Yes\", \"No\"]",
+      "clobTokenIds": "[\"105668991379249947087348033648887727284806140492644198810991872911125425939623\", \"83226027382070875678054587444622529100594895845632676300952591735177452688445\"]",
+      "enableOrderBook": true,
+      "acceptingOrders": true,
+      "closed": false,
+      "feesEnabled": true,
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.05,
+        "takerOnly": true,
+        "rebateRate": 0.15
+      },
+      "events": [
+        {
+          "id": "131517",
+          "title": "Who will become a UFC champion in 2026?",
+          "slug": "who-will-become-a-ufc-champion-in-2026"
+        }
+      ],
+      "volumeNum": 24318.472879000004,
+      "orderPriceMinTickSize": 0.001,
+      "negRisk": false
+    }
+  ],
+  "next_cursor": null
+}

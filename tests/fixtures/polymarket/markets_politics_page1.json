@@ -1,0 +1,63 @@
+{
+  "markets": [
+    {
+      "id": "559652",
+      "conditionId": "0x0f49db97f71c68b1e42a6d16e3de93d85dbf7d4148e3f018eb79e88554be9f75",
+      "question": "Will Gavin Newsom win the 2028 Democratic presidential nomination?",
+      "description": "This market will resolve to “Yes” if the named individual wins and accepts the 2028 nomination of the Democratic Party for U.S. president. Otherwise, this market will resolve to “No”.\n\nThe resolution source for this market will be a consensus of official Democratic Party sources.\n\nAny replacement of the democratic nominee before election day will not change the resolution of the market.",
+      "endDate": "2028-11-08T04:59:00Z",
+      "outcomes": "[\"Yes\", \"No\"]",
+      "clobTokenIds": "[\"54533043819946592547517511176940999955633860128497669742211153063842200957669\", \"87854174148074652060467921081181402357467303721471806610111179101805869578687\"]",
+      "enableOrderBook": true,
+      "acceptingOrders": true,
+      "closed": false,
+      "feesEnabled": true,
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.05,
+        "takerOnly": true,
+        "rebateRate": 0.25
+      },
+      "events": [
+        {
+          "id": "30829",
+          "title": "Democratic Presidential Nominee 2028",
+          "slug": "democratic-presidential-nominee-2028"
+        }
+      ],
+      "volumeNum": 29628651.118721,
+      "orderPriceMinTickSize": 0.001,
+      "negRisk": true
+    },
+    {
+      "id": "559653",
+      "conditionId": "0xe6bcc2f1dd025ce5e1833190f7c60a71171c94f805df55b9ab0ded695ec93565",
+      "question": "Will Alexandria Ocasio-Cortez win the 2028 Democratic presidential nomination?",
+      "description": "This market will resolve to “Yes” if the named individual wins and accepts the 2028 nomination of the Democratic Party for U.S. president. Otherwise, this market will resolve to “No”.\n\nThe resolution source for this market will be a consensus of official Democratic Party sources.\n\nAny replacement of the democratic nominee before election day will not change the resolution of the market.",
+      "endDate": "2028-11-08T04:59:00Z",
+      "outcomes": "[\"Yes\", \"No\"]",
+      "clobTokenIds": "[\"107064985435494333113391038470401719113272800530429703182710416066774068907304\", \"65176072261324737856085688071627118509549293922582857186996392180609764586527\"]",
+      "enableOrderBook": true,
+      "acceptingOrders": true,
+      "closed": false,
+      "feesEnabled": true,
+      "feeSchedule": {
+        "exponent": 1,
+        "rate": 0.05,
+        "takerOnly": true,
+        "rebateRate": 0.25
+      },
+      "events": [
+        {
+          "id": "30829",
+          "title": "Democratic Presidential Nominee 2028",
+          "slug": "democratic-presidential-nominee-2028"
+        }
+      ],
+      "volumeNum": 17611703.109944,
+      "orderPriceMinTickSize": 0.001,
+      "negRisk": true
+    }
+  ],
+  "next_cursor": "politics-page-2"
+}
