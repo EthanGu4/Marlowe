@@ -3,8 +3,9 @@
 Markets in one venue event are usually written from one template: two ladder rungs differ only
 in the strike ("at least 50,000 yards" vs "at least 60,000 yards"), two candidates only in the
 name. The check diffs question plus rules word by word and accepts only differences made of
-words from the two markets' own outcome labels ("50,000+ passing yards", "Gavin Newsom").
-Anything else (another source, date or edge case) leaves the link unverified for human review.
+words from the two markets' own outcome labels: just their numbers for ladder rungs ("50,000+
+passing yards"), also their names for candidates ("Gavin Newsom"). Anything else (another
+player, source, date or edge case) leaves the link unverified for human review.
 
 The question is included because some venues keep the distinguishing detail there: Polymarket
 candidate markets share one description that says only "the named individual".
@@ -54,15 +55,21 @@ def _terms(market: Market) -> str:
     return f"{market.question}\n{market.rules_text}"
 
 
-def check_template_rules(market_a: Market, market_b: Market) -> RulesCheck:
+def _label_words(market: Market, allow_names: bool) -> set[str]:
+    words = set(_tokens(market.outcome_label))
+    return words if allow_names else {word for word in words if word.isdigit()}
+
+
+def check_template_rules(market_a: Market, market_b: Market, *, allow_names: bool) -> RulesCheck:
     """Agree only if question and rules differ solely in words from the outcome labels.
 
-    Identical texts do not count: then nothing written says what separates the two markets.
+    With ``allow_names`` false only the labels' numbers may differ, as between two rungs of
+    one ladder. Identical texts do not count: then nothing says what separates the markets.
     """
     only_a, only_b = _differing_tokens(_terms(market_a), _terms(market_b))
     if not only_a and not only_b:
         return RulesCheck(False, "terms are identical, so they do not state what differs")
-    allowed = set(_tokens(market_a.outcome_label)) | set(_tokens(market_b.outcome_label))
+    allowed = _label_words(market_a, allow_names) | _label_words(market_b, allow_names)
     unexplained = [token for token in only_a + only_b if token not in allowed]
     if unexplained:
         return RulesCheck(False, f"terms also differ in: {_shorten(unexplained)}")
