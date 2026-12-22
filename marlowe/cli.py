@@ -15,7 +15,7 @@ from marlowe.config import Settings, get_settings
 from marlowe.ingest.http_client import JsonClient
 from marlowe.ingest.kalshi import KalshiSource
 from marlowe.ingest.polymarket import PolymarketSource
-from marlowe.ingest.snapshot import run_scan
+from marlowe.ingest.snapshot import run_scan, scan_forever
 from marlowe.ingest.source import MarketSource
 from marlowe.money import parse_dollars, parse_shares
 from marlowe.pipeline import StructuralLinks, check_new_scans
@@ -90,15 +90,21 @@ async def _scan_forever(settings: Settings, once: bool) -> None:
             ),
         ]
         links = StructuralLinks()
-        while True:
-            started = time.monotonic()
-            await run_scan(sources, connection, settings.snapshots_dir)
+
+        def after_scan() -> None:
             _run_checks(connection, settings, links)
-            if once:
-                break
-            # Keep a steady cadence: a slow scan shortens the wait rather than drifting later.
-            elapsed = time.monotonic() - started
-            await asyncio.sleep(max(0.0, settings.scan_interval_seconds - elapsed))
+
+        if once:
+            await run_scan(sources, connection, settings.snapshots_dir)
+            after_scan()
+        else:
+            await scan_forever(
+                sources,
+                connection,
+                settings.snapshots_dir,
+                interval_seconds=settings.scan_interval_seconds,
+                after_scan=after_scan,
+            )
     connection.close()
 
 

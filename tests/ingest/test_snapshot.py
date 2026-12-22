@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from marlowe.ingest.http_client import ApiError
-from marlowe.ingest.snapshot import run_scan
+from marlowe.ingest.snapshot import run_scan, scan_forever
 from marlowe.ingest.source import VenueScan
 from marlowe.market_data import Market, PriceLevel, Snapshot, Venue
 from marlowe.money import Micros, MicroShares
@@ -64,3 +64,35 @@ async def test_one_failing_venue_does_not_stop_the_other(tmp_path: Path) -> None
     summary = await run_scan(sources, connection, tmp_path / "snapshots")
     assert summary.failed_venues == ["kalshi"]
     assert summary.markets_by_venue == {"polymarket": 1}
+
+
+class FlakySource(StaticSource):
+    """Raises an unexpected error on its first scan, then works."""
+
+    def __init__(self) -> None:
+        super().__init__(Venue.KALSHI)
+        self.calls = 0
+
+    async def scan(self) -> VenueScan:
+        self.calls += 1
+        if self.calls == 1:
+            raise RuntimeError("something nobody anticipated")
+        return await super().scan()
+
+
+async def test_loop_survives_a_failed_scan(tmp_path: Path) -> None:
+    async def no_sleep(seconds: float) -> None:
+        pass
+
+    connection = connect(tmp_path / "db.duckdb")
+    source = FlakySource()
+    await scan_forever(
+        [source],
+        connection,
+        tmp_path / "snapshots",
+        interval_seconds=300,
+        max_scans=2,
+        sleep=no_sleep,
+    )
+    assert source.calls == 2
+    assert connection.execute("SELECT count(*) FROM markets").fetchall() == [(1,)]

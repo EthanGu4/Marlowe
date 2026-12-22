@@ -50,3 +50,11 @@ def test_migrates_a_version_1_database_and_keeps_its_rows(tmp_path: Path) -> Non
     assert rows == [("kalshi:OLD", "", False, None)]
     # New code can write to the migrated table, whose new columns sit at the end.
     assert upsert_markets(connection, [make_market()], datetime(2026, 12, 21, tzinfo=UTC)) == 1
+
+
+def test_reopening_an_existing_database_leaves_it_writable(tmp_path: Path) -> None:
+    # Regression: the scanner crashed on restart because migrate() left a query half-read
+    # on an existing database, and DuckDB then refused the first market upsert.
+    connect(tmp_path / "db.duckdb").close()
+    reopened = connect(tmp_path / "db.duckdb")
+    assert upsert_markets(reopened, [make_market()], datetime(2026, 12, 21, tzinfo=UTC)) == 1
