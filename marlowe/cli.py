@@ -38,7 +38,9 @@ def _configure_logging(level: str) -> None:
         datefmt="%Y-%m-%dT%H:%M:%SZ",
     )
     logging.Formatter.converter = time.gmtime  # log timestamps in UTC, like everything else
-    logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request is too noisy
+    # One line per request is too noisy (httpx2 is the HTTP client of the model downloads).
+    for name in ("httpx", "httpx2"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def _client(settings: Settings, base_url: str, requests_per_second: float) -> JsonClient:
