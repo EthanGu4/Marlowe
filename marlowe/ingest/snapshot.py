@@ -6,7 +6,8 @@ Polymarket outage never costs the Kalshi data (and vice versa).
 
 import asyncio
 import logging
-from collections.abc import Sequence
+import time
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -56,3 +57,31 @@ async def run_scan(
         counts[str(result.venue)] = len(result.markets)
     logger.info("Scan at %s stored %s; failed: %s", scan_ts.isoformat(), counts, failed or "none")
     return ScanSummary(counts, failed)
+
+
+async def scan_forever(
+    sources: Sequence[MarketSource],
+    connection: duckdb.DuckDBPyConnection,
+    snapshots_dir: Path,
+    *,
+    interval_seconds: float,
+    max_scans: int | None = None,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> None:
+    """Scan every ``interval_seconds`` until stopped (or ``max_scans`` scans, for tests).
+
+    An unexpected error ends only that scan: it is logged with its traceback and the next
+    scan runs on schedule, so one bad response cannot stop collection overnight. The cadence
+    is steady: a slow scan shortens the wait rather than pushing every later scan back.
+    """
+    scans = 0
+    while max_scans is None or scans < max_scans:
+        started = time.monotonic()
+        try:
+            await run_scan(sources, connection, snapshots_dir)
+        except Exception:
+            logger.exception("Scan failed; retrying at the next interval")
+        scans += 1
+        if max_scans is not None and scans >= max_scans:
+            return
+        await sleep(max(0.0, interval_seconds - (time.monotonic() - started)))

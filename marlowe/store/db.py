@@ -36,8 +36,8 @@ def migrate(connection: duckdb.DuckDBPyConnection) -> None:
     """Create any missing tables and record the current schema version."""
     schema = files("marlowe.store").joinpath("schema.sql").read_text(encoding="utf-8")
     connection.execute(schema)
-    row = connection.execute("SELECT max(version) FROM schema_version").fetchone()
-    current = row[0] if row else None
+    # fetchall, not fetchone: DuckDB refuses new work while a result is half-read.
+    [(current,)] = connection.execute("SELECT max(version) FROM schema_version").fetchall()
     if current is None:
         connection.execute(
             "INSERT INTO schema_version VALUES (?, current_timestamp AT TIME ZONE 'UTC')",
