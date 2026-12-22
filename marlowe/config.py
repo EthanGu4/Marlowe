@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     llm_cache_write_dollars_per_mtok: Decimal = Decimal("5")
     llm_cache_read_dollars_per_mtok: Decimal = Decimal("0.20")
     llm_batch_price_factor: Decimal = Decimal("0.5")
+    # Confidence thresholds at which `marlowe report` scores the finder.
+    report_thresholds: list[float] = [0.5, 0.7, 0.9]
     # Read from ANTHROPIC_API_KEY (environment or .env). Unset: use an `ant auth login` profile.
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
 

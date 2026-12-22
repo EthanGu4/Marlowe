@@ -13,6 +13,8 @@ import typer
 from marlowe.cli import app, configure_logging
 from marlowe.clock import utc_now
 from marlowe.config import Settings, get_settings
+from marlowe.evaluate.finder import confusion, score_finder
+from marlowe.evaluate.report import finder_report
 from marlowe.labeling.sample import label_queue
 from marlowe.labeling.session import run_labeling
 from marlowe.links.candidates import CandidateFilter, find_candidates
@@ -20,11 +22,12 @@ from marlowe.links.embed import SentenceTransformerEncoder, embed_markets
 from marlowe.links.llm_client import AnthropicBatchClient
 from marlowe.links.llm_cost import TokenPrices
 from marlowe.links.llm_label import LlmPlan, run_llm_labeling
+from marlowe.links.llm_prompt import PROMPT_VERSION
 from marlowe.money import format_dollars, parse_dollars
 from marlowe.store.candidates import load_candidates, replace_candidates
 from marlowe.store.db import connect_research
 from marlowe.store.labels import load_labels, save_label
-from marlowe.store.llm import committed_spend
+from marlowe.store.llm import committed_spend, load_judgements
 from marlowe.store.markets import read_market_export
 
 logger = logging.getLogger("marlowe")
@@ -149,3 +152,27 @@ def llm_label(
         f"spent {format_dollars(spent)} of {format_dollars(plan.budget)}"
         + (" (budget reached)" if summary.stopped_by_budget else "")
     )
+
+
+@app.command()
+def report() -> None:
+    """Print the link finder's precision and recall against the hand labels."""
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    research = connect_research(settings.research_database_path)
+    try:
+        labels = load_labels(research)
+        judgements = load_judgements(research, settings.llm_model, PROMPT_VERSION)
+        spent = committed_spend(research)
+    finally:
+        research.close()
+    scores = [score_finder(labels, judgements, t) for t in settings.report_thresholds]
+    typer.echo(
+        finder_report(
+            scores,
+            confusion(labels, judgements),
+            model=settings.llm_model,
+            prompt_version=PROMPT_VERSION,
+        )
+    )
+    typer.echo(f"\nLLM spend so far: {format_dollars(spent)} of {settings.llm_budget_dollars}")
