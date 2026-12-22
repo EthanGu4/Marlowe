@@ -175,4 +175,5 @@ def report() -> None:
             prompt_version=PROMPT_VERSION,
         )
     )
-    typer.echo(f"\nLLM spend so far: {format_dollars(spent)} of {settings.llm_budget_dollars}")
+    budget = format_dollars(parse_dollars(str(settings.llm_budget_dollars)))
+    typer.echo(f"\nLLM spend so far: {format_dollars(spent)} of {budget}")
