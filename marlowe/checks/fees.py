@@ -11,6 +11,7 @@ p = 0.50 and falls to zero at 0 and 1, so fees eat most of the edge in mid-price
 from dataclasses import dataclass
 from fractions import Fraction
 
+from marlowe.market_data import Market, Venue
 from marlowe.money import SCALE, Micros, MicroShares
 
 # Kalshi -----------------------------------------------------------------------------------
@@ -79,3 +80,16 @@ def polymarket_taker_fee(
         raise ValueError(f"unverified Polymarket fee exponent {schedule.exponent}")
     exact = _quadratic_fee(price, shares, schedule.rate)
     return _ceil_to_step(exact, step=POLYMARKET_FEE_STEP)
+
+
+def taker_fee(market: Market, price: Micros, shares: MicroShares) -> Micros:
+    """The taker fee for buying ``shares`` of either outcome of ``market`` at ``price``.
+
+    The fee curve is symmetric in p and 1 - p, so the same call prices Yes and No legs.
+    """
+    match market.venue:
+        case Venue.KALSHI:
+            return kalshi_taker_fee(price, shares, market.fee_rate)
+        case Venue.POLYMARKET:
+            schedule = PolymarketFeeSchedule(enabled=market.fee_rate > 0, rate=market.fee_rate)
+            return polymarket_taker_fee(price, shares, schedule)
