@@ -18,7 +18,7 @@ from marlowe.ingest.polymarket import PolymarketSource
 from marlowe.ingest.snapshot import run_scan
 from marlowe.ingest.source import MarketSource
 from marlowe.money import parse_dollars, parse_shares
-from marlowe.pipeline import check_new_scans, refresh_structural_links
+from marlowe.pipeline import StructuralLinks, check_new_scans
 from marlowe.store.db import connect
 
 app = typer.Typer(help="Find and measure mispricings between linked prediction markets.")
@@ -51,12 +51,14 @@ def _client(settings: Settings, base_url: str, requests_per_second: float) -> Js
     )
 
 
-def _run_checks(connection: duckdb.DuckDBPyConnection, settings: Settings) -> None:
+def _run_checks(
+    connection: duckdb.DuckDBPyConnection, settings: Settings, links: StructuralLinks
+) -> None:
     """Refresh structural links, then check every scan not yet checked."""
-    refresh_structural_links(connection)
     check_new_scans(
         connection,
         settings.snapshots_dir,
+        links.refresh(connection),
         buffer=parse_dollars(str(settings.flag_buffer_dollars)),
         min_size=parse_shares(str(settings.flag_min_shares)),
     )
@@ -87,10 +89,11 @@ async def _scan_forever(settings: Settings, once: bool) -> None:
                 gamma, clob, settings.polymarket_tag_ids, settings.polymarket_max_pages_per_tag
             ),
         ]
+        links = StructuralLinks()
         while True:
             started = time.monotonic()
             await run_scan(sources, connection, settings.snapshots_dir)
-            _run_checks(connection, settings)
+            _run_checks(connection, settings, links)
             if once:
                 break
             # Keep a steady cadence: a slow scan shortens the wait rather than drifting later.
@@ -124,7 +127,7 @@ def check() -> None:
     _configure_logging(settings.log_level)
     connection = connect(settings.database_path)
     try:
-        _run_checks(connection, settings)
+        _run_checks(connection, settings, StructuralLinks())
     finally:
         connection.close()
 
