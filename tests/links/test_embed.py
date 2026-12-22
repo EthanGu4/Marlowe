@@ -1,10 +1,11 @@
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from marlowe.links.embed import embed_markets, market_text
+from marlowe.links.embed import Vectors, embed_markets, market_text
 from tests.factories import make_market
 from tests.links.fakes import HashingEncoder
 
@@ -53,3 +54,23 @@ def test_a_different_model_ignores_the_cache(tmp_path: Path) -> None:
 def test_no_markets_gives_no_vectors(tmp_path: Path) -> None:
     embeddings = embed_markets([], HashingEncoder(), tmp_path / "e.parquet")
     assert embeddings.market_ids == []
+
+
+class InterruptingEncoder(HashingEncoder):
+    """Fails on its second encode call, like a run stopped with Ctrl+C partway through."""
+
+    def encode(self, texts: Sequence[str]) -> Vectors:
+        if self.encoded:
+            raise KeyboardInterrupt
+        return super().encode(texts)
+
+
+def test_an_interrupted_run_resumes_from_the_last_chunk(tmp_path: Path) -> None:
+    cache = tmp_path / "e.parquet"
+    markets = [make_market(id=f"kalshi:M{i}", question=f"Market {i}") for i in range(5)]
+    with pytest.raises(KeyboardInterrupt):
+        embed_markets(markets, InterruptingEncoder(), cache, chunk_size=2)
+    encoder = HashingEncoder()
+    embeddings = embed_markets(markets, encoder, cache, chunk_size=2)
+    assert len(encoder.encoded) == 3  # the first chunk of two was saved before the stop
+    assert embeddings.market_ids == [market.id for market in markets]
