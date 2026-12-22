@@ -62,6 +62,8 @@ def _structural_link(stronger: Market, weaker: Market, relation: Relation) -> Li
         confidence=1.0,
         evidence=rules.evidence,
         verified=rules.agree,
+        rules_hash_a=stronger.rules_hash,
+        rules_hash_b=weaker.rules_hash,
     )
 
 

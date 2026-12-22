@@ -31,3 +31,21 @@ CREATE TABLE IF NOT EXISTS markets (
     floor_strike    DOUBLE,
     cap_strike      DOUBLE
 );
+
+-- A claimed rule between two markets. For "implies", market_a implies market_b; for
+-- "excludes", the pair is unordered with market_a < market_b. Only verified links may reach
+-- the paper desk.
+CREATE TABLE IF NOT EXISTS links (
+    id            VARCHAR PRIMARY KEY,
+    market_a      VARCHAR NOT NULL,
+    market_b      VARCHAR NOT NULL,
+    relation      VARCHAR NOT NULL,   -- implies | excludes
+    source        VARCHAR NOT NULL,   -- structural (later: llm, model, human)
+    confidence    DOUBLE NOT NULL,
+    evidence      VARCHAR NOT NULL,
+    verified      BOOLEAN NOT NULL,
+    rules_hash_a  VARCHAR NOT NULL,   -- rules versions the evidence was judged against
+    rules_hash_b  VARCHAR NOT NULL,
+    first_seen_ts TIMESTAMP NOT NULL,
+    updated_ts    TIMESTAMP NOT NULL
+);

@@ -34,6 +34,8 @@ class Link:
     confidence: float
     evidence: str
     verified: bool
+    rules_hash_a: str  # the rules versions the evidence was judged against
+    rules_hash_b: str
 
     @property
     def id(self) -> str:
