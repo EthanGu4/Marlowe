@@ -5,7 +5,12 @@ import duckdb
 
 from marlowe.market_data import PriceLevel, Snapshot
 from marlowe.money import Micros, MicroShares
-from marlowe.store.parquet import create_snapshots_view, write_snapshots
+from marlowe.store.parquet import (
+    create_snapshots_view,
+    list_scans,
+    read_snapshots,
+    write_snapshots,
+)
 
 SCAN = datetime(2026, 12, 21, 12, 5, 0, tzinfo=UTC)
 
@@ -52,3 +57,20 @@ def test_view_works_on_a_read_only_database(tmp_path: Path) -> None:
     read_only = duckdb.connect(str(tmp_path / "db.duckdb"), read_only=True)
     create_snapshots_view(read_only, tmp_path / "snapshots")
     assert read_only.execute("SELECT count(*) FROM snapshots").fetchone() == (1,)
+
+
+def test_scans_are_listed_in_order_and_read_back(tmp_path: Path) -> None:
+    later = SCAN.replace(minute=10)
+    write_snapshots([_snapshot("kalshi:A", 250_000)], tmp_path, later, "kalshi")
+    write_snapshots([_snapshot("kalshi:A", 260_000)], tmp_path, SCAN, "kalshi")
+    write_snapshots([_snapshot("polymarket:B", None)], tmp_path, SCAN, "polymarket")
+
+    scans = list_scans(tmp_path)
+    assert list(scans) == [SCAN, later]
+    assert len(scans[SCAN]) == 2
+
+    snapshots = read_snapshots(scans[SCAN])
+    assert {s.market_id: s for s in snapshots} == {
+        "kalshi:A": _snapshot("kalshi:A", 260_000),
+        "polymarket:B": _snapshot("polymarket:B", None),
+    }

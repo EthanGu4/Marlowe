@@ -5,14 +5,15 @@ through the ``snapshots`` view. Prices are micro-dollars and sizes micro-shares 
 """
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
 import polars as pl
 
-from marlowe.clock import to_storage
+from marlowe.clock import from_storage, to_storage
 from marlowe.market_data import PriceLevel, Snapshot
+from marlowe.money import Micros, MicroShares
 
 SNAPSHOT_SCHEMA: dict[str, pl.DataType] = {
     "market_id": pl.String(),
@@ -78,3 +79,43 @@ def create_snapshots_view(connection: duckdb.DuckDBPyConnection, snapshots_dir: 
         f"CREATE OR REPLACE TEMP VIEW snapshots AS "
         f"SELECT * FROM read_parquet('{pattern}', hive_partitioning = true)"
     )
+
+
+def _scan_ts_from_path(path: Path) -> datetime:
+    """Recover a scan's UTC time from its file path: ``date=2026-12-21/120500-kalshi.parquet``."""
+    day = path.parent.name.removeprefix("date=")
+    clock_time = path.name.split("-", 1)[0]
+    return datetime.strptime(f"{day} {clock_time}", "%Y-%m-%d %H%M%S").replace(tzinfo=UTC)
+
+
+def list_scans(snapshots_dir: Path) -> dict[datetime, list[Path]]:
+    """Every scan on disk, oldest first, with the snapshot file of each venue in it."""
+    scans: dict[datetime, list[Path]] = {}
+    for path in sorted(snapshots_dir.glob("date=*/*.parquet")):
+        scans.setdefault(_scan_ts_from_path(path), []).append(path)
+    return dict(sorted(scans.items()))
+
+
+def _level(price: int | None, size: int | None) -> PriceLevel | None:
+    if price is None or size is None:
+        return None
+    return PriceLevel(Micros(price), MicroShares(size))
+
+
+def read_snapshots(paths: Sequence[Path]) -> list[Snapshot]:
+    """Load snapshot files back into records."""
+    frames = [pl.read_parquet(path, schema=SNAPSHOT_SCHEMA) for path in paths]
+    if not frames:
+        return []
+    return [
+        Snapshot(
+            market_id=row["market_id"],
+            ts=from_storage(row["ts"]),
+            yes_bid=_level(row["yes_bid"], row["yes_bid_size"]),
+            yes_ask=_level(row["yes_ask"], row["yes_ask_size"]),
+            no_bid=_level(row["no_bid"], row["no_bid_size"]),
+            no_ask=_level(row["no_ask"], row["no_ask_size"]),
+            volume=None if row["volume"] is None else MicroShares(row["volume"]),
+        )
+        for row in pl.concat(frames).iter_rows(named=True)
+    ]

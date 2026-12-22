@@ -49,3 +49,28 @@ CREATE TABLE IF NOT EXISTS links (
     first_seen_ts TIMESTAMP NOT NULL,
     updated_ts    TIMESTAMP NOT NULL
 );
+
+-- One episode of a linked pair priced below $1: it starts the first scan the pair is
+-- violated and continues while every following scan still shows it. Edges are micro-dollars;
+-- per-share edges are per share of the bundle, sizes are micro-shares.
+CREATE TABLE IF NOT EXISTS violations (
+    id                       VARCHAR PRIMARY KEY,   -- link id + first seen time
+    link_id                  VARCHAR NOT NULL,
+    first_seen_ts            TIMESTAMP NOT NULL,
+    last_seen_ts             TIMESTAMP NOT NULL,
+    scans_seen               INTEGER NOT NULL,
+    max_gross_edge_per_share BIGINT NOT NULL,      -- before fees
+    max_net_edge_per_share   BIGINT NOT NULL,      -- after fees, at the bundle size
+    max_net_edge             BIGINT NOT NULL,      -- whole bundle, after fees
+    max_size                 BIGINT NOT NULL,
+    flagged_scans            INTEGER NOT NULL      -- scans above the buffer at minimum size
+);
+
+-- Scans the checker has processed, so a rerun only checks new ones (and backfills history).
+CREATE TABLE IF NOT EXISTS checked_scans (
+    scan_ts         TIMESTAMP PRIMARY KEY,
+    links_checked   INTEGER NOT NULL,
+    violations      INTEGER NOT NULL,
+    flagged         INTEGER NOT NULL,
+    checked_ts      TIMESTAMP NOT NULL
+);
