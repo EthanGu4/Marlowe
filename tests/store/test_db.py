@@ -43,7 +43,7 @@ def test_migrates_a_version_1_database_and_keeps_its_rows(tmp_path: Path) -> Non
 
     connection = connect(path)
     versions = connection.execute("SELECT version FROM schema_version ORDER BY 1").fetchall()
-    assert versions == [(1,), (2,)]
+    assert versions == [(1,), (2,), (3,)]
     rows = connection.execute(
         "SELECT id, outcome_label, exclusive_event, strike_type FROM markets"
     ).fetchall()

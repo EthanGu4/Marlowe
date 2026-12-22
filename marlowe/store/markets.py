@@ -46,6 +46,7 @@ def upsert_markets(
                 "strike_type": str(market.strike.type) if market.strike else None,
                 "floor_strike": market.strike.floor if market.strike else None,
                 "cap_strike": market.strike.cap if market.strike else None,
+                "underlying": market.underlying,
             }
             for market in markets
         ],
@@ -67,6 +68,7 @@ def upsert_markets(
             "strike_type": pl.String,
             "floor_strike": pl.Float64,
             "cap_strike": pl.Float64,
+            "underlying": pl.String,
         },
     )
     if frame.is_empty():
@@ -78,11 +80,13 @@ def upsert_markets(
             INSERT INTO markets (
                 id, venue, event_id, event_title, question, rules_text, rules_hash, category,
                 close_ts, status, result, fee_rate, first_seen_ts, updated_ts,
-                outcome_label, exclusive_event, strike_type, floor_strike, cap_strike
+                outcome_label, exclusive_event, strike_type, floor_strike, cap_strike,
+                underlying
             )
             SELECT id, venue, event_id, event_title, question, rules_text, rules_hash, category,
                    close_ts, status, result, CAST(fee_rate AS DECIMAL(12, 6)), ?, ?,
-                   outcome_label, exclusive_event, strike_type, floor_strike, cap_strike
+                   outcome_label, exclusive_event, strike_type, floor_strike, cap_strike,
+                   underlying
             FROM incoming_markets
             ON CONFLICT (id) DO UPDATE SET
                 event_title = excluded.event_title,
@@ -99,7 +103,8 @@ def upsert_markets(
                 exclusive_event = excluded.exclusive_event,
                 strike_type = excluded.strike_type,
                 floor_strike = excluded.floor_strike,
-                cap_strike = excluded.cap_strike
+                cap_strike = excluded.cap_strike,
+                underlying = excluded.underlying
             """,
             [stored_ts, stored_ts],
         )
@@ -112,17 +117,18 @@ def _strike(strike_type: str | None, floor: float | None, cap: float | None) -> 
     return Strike(StrikeType(strike_type), floor, cap) if strike_type else None
 
 
-def load_active_markets(connection: duckdb.DuckDBPyConnection) -> list[Market]:
-    """Every market whose last scan saw it open for trading."""
+def load_markets(connection: duckdb.DuckDBPyConnection, *, active_only: bool) -> list[Market]:
+    """Markets as last scanned; with ``active_only``, only those open for trading."""
     rows = connection.execute(
         """
         SELECT id, venue, event_id, event_title, question, rules_text, category, close_ts,
                status, result, fee_rate, outcome_label, exclusive_event,
-               strike_type, floor_strike, cap_strike
+               strike_type, floor_strike, cap_strike, underlying
         FROM markets
-        WHERE status = 'active'
+        WHERE status = 'active' OR NOT ?
         ORDER BY id
-        """
+        """,
+        [active_only],
     ).fetchall()
     return [
         Market(
@@ -140,6 +146,7 @@ def load_active_markets(connection: duckdb.DuckDBPyConnection) -> list[Market]:
             outcome_label=row[11],
             exclusive_event=row[12],
             strike=_strike(row[13], row[14], row[15]),
+            underlying=row[16],
         )
         for row in rows
     ]

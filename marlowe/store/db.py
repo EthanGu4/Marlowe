@@ -13,7 +13,7 @@ import duckdb
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 MIGRATIONS: dict[int, list[str]] = {
     # 1 -> 2: market structure for structural links (ladders and exclusive events).
@@ -24,6 +24,8 @@ MIGRATIONS: dict[int, list[str]] = {
         "ALTER TABLE markets ADD COLUMN IF NOT EXISTS floor_strike DOUBLE",
         "ALTER TABLE markets ADD COLUMN IF NOT EXISTS cap_strike DOUBLE",
     ],
+    # 2 -> 3: the underlying of ladder markets, so rungs of different players never mix.
+    2: ["ALTER TABLE markets ADD COLUMN IF NOT EXISTS underlying VARCHAR DEFAULT ''"],
 }
 
 

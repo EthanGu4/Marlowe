@@ -48,6 +48,9 @@ class Market:
     ``outcome_label`` is what distinguishes this market within its event ("Atlanta", "800+
     strikeouts"). ``exclusive_event`` means the venue guarantees at most one market in the
     event resolves Yes (Kalshi ``mutually_exclusive``, Polymarket ``negRisk``).
+
+    ``underlying`` names what a ladder market's strike is measured on, when one event holds
+    several (one receiving-yards event lists every player). Rungs compare only within it.
     """
 
     id: str
@@ -64,6 +67,7 @@ class Market:
     outcome_label: str
     exclusive_event: bool
     strike: Strike | None
+    underlying: str
 
     @property
     def rules_hash(self) -> str:

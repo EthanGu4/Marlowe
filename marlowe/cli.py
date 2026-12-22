@@ -1,6 +1,6 @@
-"""Command-line entry point: ``marlowe scan``.
+"""Command-line entry point: ``marlowe scan`` and ``marlowe check``.
 
-Later stages (label, check, report) join here as they are built.
+Later stages (label, report) join here as they are built.
 """
 
 import asyncio
@@ -8,6 +8,7 @@ import logging
 import time
 from contextlib import AsyncExitStack
 
+import duckdb
 import typer
 
 from marlowe.config import Settings, get_settings
@@ -16,6 +17,8 @@ from marlowe.ingest.kalshi import KalshiSource
 from marlowe.ingest.polymarket import PolymarketSource
 from marlowe.ingest.snapshot import run_scan
 from marlowe.ingest.source import MarketSource
+from marlowe.money import parse_dollars, parse_shares
+from marlowe.pipeline import check_new_scans, refresh_structural_links
 from marlowe.store.db import connect
 
 app = typer.Typer(help="Find and measure mispricings between linked prediction markets.")
@@ -48,6 +51,17 @@ def _client(settings: Settings, base_url: str, requests_per_second: float) -> Js
     )
 
 
+def _run_checks(connection: duckdb.DuckDBPyConnection, settings: Settings) -> None:
+    """Refresh structural links, then check every scan not yet checked."""
+    refresh_structural_links(connection)
+    check_new_scans(
+        connection,
+        settings.snapshots_dir,
+        buffer=parse_dollars(str(settings.flag_buffer_dollars)),
+        min_size=parse_shares(str(settings.flag_min_shares)),
+    )
+
+
 async def _scan_forever(settings: Settings, once: bool) -> None:
     connection = connect(settings.database_path)
     async with AsyncExitStack() as stack:
@@ -76,6 +90,7 @@ async def _scan_forever(settings: Settings, once: bool) -> None:
         while True:
             started = time.monotonic()
             await run_scan(sources, connection, settings.snapshots_dir)
+            _run_checks(connection, settings)
             if once:
                 break
             # Keep a steady cadence: a slow scan shortens the wait rather than drifting later.
@@ -96,6 +111,22 @@ def scan(
         asyncio.run(_scan_forever(settings, once))
     except KeyboardInterrupt:
         logger.info("Scan stopped")
+
+
+@app.command()
+def check() -> None:
+    """Find structural links and check every scan on disk not yet checked (backfills history).
+
+    Run it while ``marlowe scan`` is stopped: DuckDB lets only one process write at a time.
+    ``marlowe scan`` already runs these checks after every scan.
+    """
+    settings = get_settings()
+    _configure_logging(settings.log_level)
+    connection = connect(settings.database_path)
+    try:
+        _run_checks(connection, settings)
+    finally:
+        connection.close()
 
 
 if __name__ == "__main__":

@@ -25,6 +25,7 @@ def make_market(**overrides: Any) -> Market:
         "outcome_label": "Yes",
         "exclusive_event": False,
         "strike": None,
+        "underlying": "",
     }
     fields.update(overrides)
     return Market(**fields)
@@ -41,4 +42,5 @@ def make_rung(yards: int, strike_type: StrikeType = StrikeType.GREATER) -> Marke
         "then the market resolves to Yes.",
         outcome_label=label,
         strike=Strike(strike_type, yards - 0.5, None),
+        underlying='{"football_player": "mahomes"}',
     )

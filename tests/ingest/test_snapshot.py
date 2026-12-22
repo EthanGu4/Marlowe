@@ -41,6 +41,7 @@ class StaticSource:
             outcome_label="Yes",
             exclusive_event=False,
             strike=None,
+            underlying="",
         )
         ask = PriceLevel(Micros(400_000), MicroShares(10_000_000))
         snapshot = Snapshot(market.id, NOW, None, ask, None, None, None)

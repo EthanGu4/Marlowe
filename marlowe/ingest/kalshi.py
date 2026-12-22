@@ -4,6 +4,7 @@ Category and fee terms sit on the series, so a scan joins market -> event -> ser
 list rarely changes and is large, so it is cached between scans.
 """
 
+import json
 import logging
 from collections.abc import AsyncIterator
 from datetime import datetime
@@ -99,6 +100,8 @@ def to_market(event: KalshiEvent, market: KalshiMarket, series: KalshiSeries) ->
         outcome_label=market.yes_sub_title,
         exclusive_event=event.mutually_exclusive,
         strike=to_strike(market),
+        # Canonical text of the ids Kalshi puts in custom_strike (player, team, ...).
+        underlying=json.dumps(market.custom_strike, sort_keys=True) if market.custom_strike else "",
     )
 
 
