@@ -1,0 +1,28 @@
+{
+  "series": [
+    {
+      "ticker": "KXNFLCAREERPASSYDS",
+      "title": "NFL Career Passing Yards",
+      "category": "Sports",
+      "fee_type": "quadratic",
+      "fee_multiplier": 1,
+      "frequency": "custom"
+    },
+    {
+      "ticker": "KXNEWPOPE",
+      "title": "New Pope",
+      "category": "Elections",
+      "fee_type": "quadratic",
+      "fee_multiplier": 1,
+      "frequency": "custom"
+    },
+    {
+      "ticker": "KXGDPYEAR",
+      "title": "Annual GDP",
+      "category": "Economics",
+      "fee_type": "quadratic",
+      "fee_multiplier": 0,
+      "frequency": "custom"
+    }
+  ]
+}

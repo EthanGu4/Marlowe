@@ -1,0 +1,127 @@
+{
+  "cursor": "",
+  "events": [
+    {
+      "category": "Elections",
+      "collateral_return_type": "MECNET",
+      "event_ticker": "KXNEWPOPE-70",
+      "exchange_index": 0,
+      "last_updated_ts": "2026-11-30T23:22:11.51841Z",
+      "markets": [
+        {
+          "ticker": "KXNEWPOPE-70-PPIZ",
+          "event_ticker": "KXNEWPOPE-70",
+          "market_type": "binary",
+          "yes_sub_title": "Pierbattista Pizzaballa",
+          "status": "active",
+          "result": "",
+          "close_time": "2070-01-01T15:00:00Z",
+          "rules_primary": "If Pierbattista Pizzaballa becomes the first person elected Pope after Issuance and before Jan 1, 2070 (ET), then the market resolves to Yes.",
+          "rules_secondary": " ",
+          "yes_bid_dollars": "0.0300",
+          "yes_bid_size_fp": "698.44",
+          "yes_ask_dollars": "0.0440",
+          "yes_ask_size_fp": "4.48",
+          "no_bid_dollars": "0.9560",
+          "no_ask_dollars": "0.9700",
+          "volume_fp": "21088.93",
+          "last_price_dollars": "0.0310"
+        },
+        {
+          "ticker": "KXNEWPOPE-70-PPAR",
+          "event_ticker": "KXNEWPOPE-70",
+          "market_type": "binary",
+          "yes_sub_title": "Pietro Parolin",
+          "status": "active",
+          "result": "",
+          "close_time": "2070-01-01T15:00:00Z",
+          "rules_primary": "If Pietro Parolin becomes the first person elected Pope after Issuance and before Jan 1, 2070 (ET), then the market resolves to Yes.",
+          "rules_secondary": " ",
+          "yes_bid_dollars": "0.0350",
+          "yes_bid_size_fp": "425.51",
+          "yes_ask_dollars": "0.0550",
+          "yes_ask_size_fp": "313.00",
+          "no_bid_dollars": "0.9450",
+          "no_ask_dollars": "0.9650",
+          "volume_fp": "26239.02",
+          "last_price_dollars": "0.0550"
+        }
+      ],
+      "mutually_exclusive": true,
+      "series_ticker": "KXNEWPOPE",
+      "settlement_sources": [
+        {
+          "name": "The New York Times",
+          "url": "https://www.nytimes.com/"
+        },
+        {
+          "name": "the Associated Press",
+          "url": "https://apnews.com/"
+        },
+        {
+          "name": "Reuters",
+          "url": "https://www.reuters.com/"
+        },
+        {
+          "name": "Axios",
+          "url": "https://www.axios.com/"
+        },
+        {
+          "name": "Politico",
+          "url": "https://www.politico.com/"
+        },
+        {
+          "name": "Semafor",
+          "url": "https://www.semafor.com/"
+        },
+        {
+          "name": "The Information",
+          "url": "https://www.theinformation.com/"
+        },
+        {
+          "name": "The Washington Post",
+          "url": "https://www.washingtonpost.com/"
+        },
+        {
+          "name": "The Wall Street Journal",
+          "url": "https://www.wsj.com/"
+        },
+        {
+          "name": "ABC",
+          "url": "https://abcnews.go.com/"
+        },
+        {
+          "name": "CBS",
+          "url": "https://www.cbsnews.com/"
+        },
+        {
+          "name": "CNN",
+          "url": "https://www.cnn.com/"
+        },
+        {
+          "name": "Fox News",
+          "url": "https://www.foxnews.com/"
+        },
+        {
+          "name": "MSNBC",
+          "url": "https://www.msnbc.com/"
+        },
+        {
+          "name": "Bloomberg News",
+          "url": "https://www.bloomberg.com/news"
+        },
+        {
+          "name": "NBC",
+          "url": "https://www.nbcnews.com/"
+        },
+        {
+          "name": "the Vatican",
+          "url": "https://www.vatican.va/"
+        }
+      ],
+      "sub_title": "Before 2070",
+      "title": "Who will the next Pope be?"
+    }
+  ],
+  "milestones": []
+}
