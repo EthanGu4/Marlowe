@@ -4,8 +4,15 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from marlowe.checks.fees import PolymarketFeeSchedule, kalshi_taker_fee, polymarket_taker_fee
+from marlowe.checks.fees import (
+    PolymarketFeeSchedule,
+    kalshi_taker_fee,
+    polymarket_taker_fee,
+    taker_fee,
+)
+from marlowe.market_data import Venue
 from marlowe.money import SCALE, Micros, MicroShares, parse_dollars, parse_shares
+from tests.factories import make_market
 
 prices = st.integers(min_value=0, max_value=SCALE).map(Micros)
 share_counts = st.integers(min_value=0, max_value=10**6 * SCALE).map(MicroShares)
@@ -93,3 +100,13 @@ def test_polymarket_fee_never_understates_and_overstates_by_under_a_step(
 def test_fee_is_symmetric_around_fifty_cents(price: Micros, shares: MicroShares) -> None:
     mirrored = Micros(SCALE - price)
     assert kalshi_taker_fee(price, shares) == kalshi_taker_fee(mirrored, shares)
+
+
+def test_taker_fee_dispatches_on_venue() -> None:
+    price, shares = parse_dollars("0.50"), parse_shares("100")
+    kalshi = make_market(venue=Venue.KALSHI, fee_rate=Fraction(1))
+    polymarket = make_market(venue=Venue.POLYMARKET, fee_rate=Fraction(5, 100))
+    fee_free = make_market(venue=Venue.POLYMARKET, fee_rate=Fraction(0))
+    assert taker_fee(kalshi, price, shares) == parse_dollars("1.75")
+    assert taker_fee(polymarket, price, shares) == parse_dollars("1.25")
+    assert taker_fee(fee_free, price, shares) == 0
