@@ -31,3 +31,9 @@ def test_llm_label_command_is_registered() -> None:
     result = CliRunner().invoke(app, ["llm-label", "--help"])
     assert result.exit_code == 0
     assert "--limit" in result.output
+
+
+def test_report_command_is_registered() -> None:
+    result = CliRunner().invoke(app, ["report", "--help"])
+    assert result.exit_code == 0
+    assert "precision" in result.output
