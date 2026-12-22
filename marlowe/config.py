@@ -1,0 +1,57 @@
+"""All runtime settings, loaded once from environment variables (and an optional .env file).
+
+Every tunable number lives here so the rest of the code never hard-codes intervals, URLs or
+limits. Override any field with an environment variable named ``MARLOWE_<FIELD_NAME>``.
+"""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Marlowe settings. Defaults are safe for local development."""
+
+    model_config = SettingsConfigDict(env_prefix="MARLOWE_", env_file=".env", extra="ignore")
+
+    data_dir: Path = Path("data")
+    log_level: str = "INFO"
+
+    # Scanning
+    scan_interval_seconds: int = Field(default=300, gt=0)
+
+    # Market selection. Kalshi tags categories on series; Polymarket uses numeric tag ids
+    # (1 = Sports, 2 = Politics, checked via GET /tags/slug/{slug} on 2026-12-21).
+    kalshi_categories: list[str] = ["Sports", "Politics", "Elections"]
+    polymarket_tag_ids: list[int] = [1, 2]
+
+    # Venue endpoints
+    kalshi_base_url: str = "https://api.elections.kalshi.com/trade-api/v2"
+    polymarket_gamma_url: str = "https://gamma-api.polymarket.com"
+    polymarket_clob_url: str = "https://clob.polymarket.com"
+
+    # HTTP behaviour: per-venue request budget, timeouts and retry backoff
+    http_timeout_seconds: float = Field(default=20.0, gt=0)
+    http_max_retries: int = Field(default=5, ge=0)
+    http_backoff_base_seconds: float = Field(default=0.5, gt=0)
+    http_backoff_max_seconds: float = Field(default=30.0, gt=0)
+    kalshi_requests_per_second: float = Field(default=10.0, gt=0)
+    polymarket_requests_per_second: float = Field(default=20.0, gt=0)
+
+    @property
+    def database_path(self) -> Path:
+        """Location of the DuckDB database file."""
+        return self.data_dir / "marlowe.duckdb"
+
+    @property
+    def snapshots_dir(self) -> Path:
+        """Root of the date-partitioned Parquet snapshot files."""
+        return self.data_dir / "snapshots"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return the process-wide settings, read from the environment on first use."""
+    return Settings()
