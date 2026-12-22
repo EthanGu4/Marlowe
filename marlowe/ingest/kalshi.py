@@ -136,6 +136,8 @@ class KalshiSource:
         for category in self._categories:
             body = await self._client.get("/series", {"category": category})
             for item in KalshiSeriesList.model_validate(body).series or []:
+                if item.category not in self._categories:
+                    continue  # the filter also matches secondary categories; keep primaries
                 if item.fee_type not in QUADRATIC_FEE_TYPES:
                     logger.warning("Skipping series %s: fee type %s", item.ticker, item.fee_type)
                     continue
