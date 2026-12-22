@@ -1,0 +1,132 @@
+{
+  "cursor": "page-2",
+  "events": [
+    {
+      "category": "Sports",
+      "collateral_return_type": "",
+      "event_ticker": "KXNFLCAREERPASSYDS-PMAHOMES",
+      "exchange_index": 0,
+      "last_updated_ts": "2026-11-30T23:22:12.668299Z",
+      "markets": [
+        {
+          "ticker": "KXNFLCAREERPASSYDS-PMAHOMES-50000",
+          "event_ticker": "KXNFLCAREERPASSYDS-PMAHOMES",
+          "market_type": "binary",
+          "yes_sub_title": "50,000+ passing yards",
+          "status": "active",
+          "result": "",
+          "close_time": "2040-03-08T15:00:00Z",
+          "rules_primary": "If Patrick Mahomes records at least 50,000 career regular season passing yards before Patrick Mahomes or any of the Source Agencies formally announce his retirement from Pro Football, then the market resolves to Yes.",
+          "rules_secondary": "The market resolves to Yes if Patrick Mahomes records at least 50,000 career regular season passing yards before he or any of the Source Agencies formally announce his retirement from Pro Football.\n\nKalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the NFL. All trademarks, logos, and brand names are the property of their respective owners.",
+          "yes_bid_dollars": "0.8500",
+          "yes_bid_size_fp": "100.00",
+          "yes_ask_dollars": "0.9400",
+          "yes_ask_size_fp": "105.00",
+          "no_bid_dollars": "0.0600",
+          "no_ask_dollars": "0.1500",
+          "volume_fp": "10.60",
+          "last_price_dollars": "0.9100"
+        },
+        {
+          "ticker": "KXNFLCAREERPASSYDS-PMAHOMES-60000",
+          "event_ticker": "KXNFLCAREERPASSYDS-PMAHOMES",
+          "market_type": "binary",
+          "yes_sub_title": "60,000+ passing yards",
+          "status": "active",
+          "result": "",
+          "close_time": "2040-03-08T15:00:00Z",
+          "rules_primary": "If Patrick Mahomes records at least 60,000 career regular season passing yards before Patrick Mahomes or any of the Source Agencies formally announce his retirement from Pro Football, then the market resolves to Yes.",
+          "rules_secondary": "The market resolves to Yes if Patrick Mahomes records at least 60,000 career regular season passing yards before he or any of the Source Agencies formally announce his retirement from Pro Football.\n\nKalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the NFL. All trademarks, logos, and brand names are the property of their respective owners.",
+          "yes_bid_dollars": "0.6400",
+          "yes_bid_size_fp": "100.00",
+          "yes_ask_dollars": "0.7300",
+          "yes_ask_size_fp": "100.00",
+          "no_bid_dollars": "0.2700",
+          "no_ask_dollars": "0.3600",
+          "volume_fp": "8.00",
+          "last_price_dollars": "0.0700"
+        },
+        {
+          "ticker": "KXNFLCAREERPASSYDS-PMAHOMES-40000",
+          "event_ticker": "KXNFLCAREERPASSYDS-PMAHOMES",
+          "market_type": "binary",
+          "yes_sub_title": "40,000+ passing yards",
+          "status": "active",
+          "result": "",
+          "close_time": "2040-03-08T15:00:00Z",
+          "rules_primary": "If Patrick Mahomes records at least 40,000 career regular season passing yards before Patrick Mahomes or any of the Source Agencies formally announce his retirement from Pro Football, then the market resolves to Yes.",
+          "rules_secondary": "The market resolves to Yes if Patrick Mahomes records at least 40,000 career regular season passing yards before he or any of the Source Agencies formally announce his retirement from Pro Football.\n\nKalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the NFL. All trademarks, logos, and brand names are the property of their respective owners.",
+          "yes_bid_dollars": "0.9600",
+          "yes_bid_size_fp": "100.00",
+          "yes_ask_dollars": "1.0000",
+          "yes_ask_size_fp": "0.00",
+          "no_bid_dollars": "0.0000",
+          "no_ask_dollars": "0.0400",
+          "volume_fp": "2.00",
+          "last_price_dollars": "0.9400"
+        }
+      ],
+      "mutually_exclusive": false,
+      "series_ticker": "KXNFLCAREERPASSYDS",
+      "settlement_sources": [
+        {
+          "name": "The Athletic",
+          "url": "https://theathletic.com"
+        },
+        {
+          "name": "Fox Sports",
+          "url": "https://foxsports.com"
+        },
+        {
+          "name": "ESPN",
+          "url": "https://espn.com"
+        },
+        {
+          "name": "the Governing League",
+          "url": "https://www.nfl.com/"
+        }
+      ],
+      "sub_title": "Patrick Mahomes",
+      "title": "Patrick Mahomes Career Regular Season Passing Yards"
+    },
+    {
+      "category": "Economics",
+      "collateral_return_type": "MECNET",
+      "event_ticker": "KXGDPYEAR-36",
+      "exchange_index": 0,
+      "last_updated_ts": "2026-11-30T23:22:12.47623Z",
+      "markets": [
+        {
+          "ticker": "KXGDPYEAR-36-T0.1",
+          "event_ticker": "KXGDPYEAR-36",
+          "market_type": "binary",
+          "yes_sub_title": "0.0% or Below",
+          "status": "active",
+          "result": "",
+          "close_time": "2037-12-31T13:29:00Z",
+          "rules_primary": "If the United States real GDP growth in 2036 is below 0.1%, then the market resolves to Yes.",
+          "rules_secondary": "This market is based on the Bureau of Economic Analysis’s advance estimate of real gross domestic product (GDP) growth in the United States for calendar year 2036. The Expiration Value will be the first-published annual percent change in real GDP for 2036 from BEA’s GDP release, expected with the advance estimate of Q4 2036 GDP in early 2037. Revisions published after expiration will not be considered.",
+          "yes_bid_dollars": "0.0300",
+          "yes_bid_size_fp": "1937.15",
+          "yes_ask_dollars": "0.0400",
+          "yes_ask_size_fp": "267.00",
+          "no_bid_dollars": "0.9600",
+          "no_ask_dollars": "0.9700",
+          "volume_fp": "9437.65",
+          "last_price_dollars": "0.0600"
+        }
+      ],
+      "mutually_exclusive": true,
+      "series_ticker": "KXGDPYEAR",
+      "settlement_sources": [
+        {
+          "name": "Bureau of Economic Analysis",
+          "url": "https://www.bea.gov/data/gdp/gross-domestic-product"
+        }
+      ],
+      "sub_title": "2036",
+      "title": "US real GDP growth in 2036?"
+    }
+  ],
+  "milestones": []
+}
