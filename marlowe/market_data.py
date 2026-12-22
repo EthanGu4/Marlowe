@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from fractions import Fraction
+from functools import cached_property
 
 from marlowe.money import Micros, MicroShares
 
@@ -69,9 +70,12 @@ class Market:
     strike: Strike | None
     underlying: str
 
-    @property
+    @cached_property
     def rules_hash(self) -> str:
-        """Fingerprint of the resolution rules. If the rules change, links must be rechecked."""
+        """Fingerprint of the resolution rules. If the rules change, links must be rechecked.
+
+        Cached: checks compare it for every link on every scan, millions of times a run.
+        """
         return hashlib.sha256(self.rules_text.encode("utf-8")).hexdigest()
 
 
