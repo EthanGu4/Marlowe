@@ -115,9 +115,10 @@ class PolymarketSource:
     async def scan(self) -> VenueScan:
         """Fetch open Yes/No markets under the tracked tags and price them from the books."""
         listed: dict[str, tuple[GammaMarket, str, Fraction]] = {}
+        unparseable: list[str] = []
         for tag_id in self._tag_ids:
             category = await self._tag_label(tag_id)
-            async for market in self._open_markets(tag_id):
+            async for market in self._open_markets(tag_id, unparseable):
                 rate = fee_rate(market)
                 if rate is None:
                     logger.warning("Skipping %s: unusable fee terms", market.condition_id)
@@ -138,10 +139,12 @@ class PolymarketSource:
             markets.append(to_market(market, category, rate))
             snapshots.append(to_snapshot(market, books[yes_token], books[no_token]))
         logger.info(
-            "Polymarket: %d markets under tags %s; %d listed without an order book",
+            "Polymarket: %d markets under tags %s; skipped %d without an order book "
+            "and %d with missing or malformed fields",
             len(markets),
             self._tag_ids,
             without_books,
+            len(unparseable),
         )
         return VenueScan(Venue.POLYMARKET, markets, snapshots)
 
@@ -151,8 +154,14 @@ class PolymarketSource:
             self._tag_labels[tag_id] = GammaTag.model_validate(body).label
         return self._tag_labels[tag_id]
 
-    async def _open_markets(self, tag_id: int) -> AsyncIterator[GammaMarket]:
-        """Yield tradable open Yes/No markets under one tag, following the keyset cursor."""
+    async def _open_markets(
+        self, tag_id: int, unparseable: list[str]
+    ) -> AsyncIterator[GammaMarket]:
+        """Yield tradable open Yes/No markets under one tag, following the keyset cursor.
+
+        Markets that fail validation (a few Gamma listings have no ``endDate``) are skipped
+        and their ids appended to ``unparseable``, so the scan reports them in one line.
+        """
         params: dict[str, str | int] = {
             "tag_id": tag_id,
             "closed": "false",
@@ -165,7 +174,8 @@ class PolymarketSource:
                 try:
                     market = GammaMarket.model_validate(raw)
                 except ValidationError as error:
-                    logger.warning("Skipping unparseable Gamma market %s: %s", raw.get("id"), error)
+                    unparseable.append(str(raw.get("id")))
+                    logger.debug("Skipping Gamma market %s: %s", raw.get("id"), error)
                     continue
                 if _is_tradable_yes_no(market):
                     yield market
