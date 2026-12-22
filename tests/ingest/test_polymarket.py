@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import UTC, datetime
 from fractions import Fraction
 
@@ -110,7 +111,7 @@ def test_empty_book_side_has_no_level() -> None:
     assert to_snapshot(market, empty, _book(no_token)).yes_ask is None
 
 
-async def test_malformed_market_is_skipped_not_fatal() -> None:
+async def test_malformed_market_is_skipped_not_fatal(caplog: pytest.LogCaptureFixture) -> None:
     def broken_gamma(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/markets/keyset":
             page = load_fixture("polymarket", "markets_sports.json")
@@ -119,5 +120,9 @@ async def test_malformed_market_is_skipped_not_fatal() -> None:
         return gamma_api(request)
 
     source = PolymarketSource(fake_client(broken_gamma), fake_client(clob_api), [1], 10)
-    result = await source.scan()
+    with caplog.at_level(logging.INFO, logger="marlowe.ingest.polymarket"):
+        result = await source.scan()
     assert len(result.markets) == 1
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert warnings == []  # reported once in the summary, not as a warning per market
+    assert "1 with missing or malformed fields" in caplog.text
