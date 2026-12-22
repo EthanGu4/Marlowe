@@ -1,26 +1,33 @@
-"""Command-line entry point: ``marlowe scan`` and ``marlowe check``.
+"""Command-line entry point.
 
-Later stages (label, report) join here as they are built.
+``scan`` and ``check`` own the market database. ``candidates`` and the commands after it are
+research steps: they read the scanner's markets export and write only the research database,
+so they run while the scanner keeps going.
 """
 
 import asyncio
 import logging
 import time
 from contextlib import AsyncExitStack
+from datetime import timedelta
 
 import duckdb
 import typer
 
+from marlowe.clock import utc_now
 from marlowe.config import Settings, get_settings
 from marlowe.ingest.http_client import JsonClient
 from marlowe.ingest.kalshi import KalshiSource
 from marlowe.ingest.polymarket import PolymarketSource
 from marlowe.ingest.snapshot import run_scan, scan_forever
 from marlowe.ingest.source import MarketSource
+from marlowe.links.candidates import CandidateFilter, find_candidates
+from marlowe.links.embed import SentenceTransformerEncoder, embed_markets
 from marlowe.money import parse_dollars, parse_shares
 from marlowe.pipeline import StructuralLinks, check_new_scans
-from marlowe.store.db import connect
-from marlowe.store.markets import export_markets
+from marlowe.store.candidates import replace_candidates
+from marlowe.store.db import connect, connect_research
+from marlowe.store.markets import export_markets, read_market_export
 
 app = typer.Typer(help="Find and measure mispricings between linked prediction markets.")
 logger = logging.getLogger("marlowe")
@@ -140,6 +147,39 @@ def check() -> None:
         _run_checks(connection, settings, StructuralLinks())
     finally:
         connection.close()
+
+
+@app.command()
+def candidates() -> None:
+    """Find candidate pairs for the link finder: similar markets in different events.
+
+    Embeds every active market (only new or changed ones after the first run, which takes
+    about half an hour on a laptop CPU) and rebuilds the research database's candidate queue.
+    """
+    settings = get_settings()
+    _configure_logging(settings.log_level)
+    markets = read_market_export(settings.markets_export_path, active_only=True)
+    encoder = SentenceTransformerEncoder(settings.embedding_model, settings.embedding_batch_size)
+    embeddings = embed_markets(markets, encoder, settings.embeddings_path)
+    rules = CandidateFilter(
+        neighbors=settings.candidate_neighbors,
+        min_similarity=settings.candidate_min_similarity,
+        max_close_gap=timedelta(days=settings.candidate_max_close_gap_days),
+        category_groups=settings.candidate_category_groups,
+    )
+    pairs = find_candidates(markets, embeddings, rules)
+    research = connect_research(settings.research_database_path)
+    try:
+        replace_candidates(research, pairs, utc_now())
+    finally:
+        research.close()
+    cross_venue = sum(pair.cross_venue for pair in pairs)
+    logger.info(
+        "Candidates: %d pairs from %d markets (%d cross-venue)",
+        len(pairs),
+        len(markets),
+        cross_venue,
+    )
 
 
 if __name__ == "__main__":
