@@ -21,6 +21,31 @@ uv sync
 cp .env.example .env   # optional: override defaults
 ```
 
+## Running the scanner
+
+```
+uv run marlowe scan          # snapshot every venue every 5 minutes, until stopped
+uv run marlowe scan --once   # a single scan
+```
+
+Each scan stores markets and their resolution rules in `data/marlowe.duckdb` and writes
+top-of-book prices with sizes to `data/snapshots/date=YYYY-MM-DD/HHMMSS-<venue>.parquet`.
+Prices are integer micro-dollars and sizes integer micro-shares. To query the snapshots:
+
+```python
+import duckdb
+from pathlib import Path
+from marlowe.store.parquet import create_snapshots_view
+
+connection = duckdb.connect()
+create_snapshots_view(connection, Path("data/snapshots"))
+connection.sql("SELECT * FROM snapshots LIMIT 5").show()
+```
+
+Settings (scan interval, categories, rate limits) are in `marlowe/config.py` and can be
+overridden with `MARLOWE_*` environment variables or a `.env` file. Design choices and
+their evidence are recorded in [docs/decisions.md](docs/decisions.md).
+
 ## Development
 
 ```
