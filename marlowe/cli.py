@@ -20,6 +20,7 @@ from marlowe.ingest.source import MarketSource
 from marlowe.money import parse_dollars, parse_shares
 from marlowe.pipeline import StructuralLinks, check_new_scans
 from marlowe.store.db import connect
+from marlowe.store.markets import export_markets
 
 app = typer.Typer(help="Find and measure mispricings between linked prediction markets.")
 logger = logging.getLogger("marlowe")
@@ -54,7 +55,8 @@ def _client(settings: Settings, base_url: str, requests_per_second: float) -> Js
 def _run_checks(
     connection: duckdb.DuckDBPyConnection, settings: Settings, links: StructuralLinks
 ) -> None:
-    """Refresh structural links, then check every scan not yet checked."""
+    """Export the markets table, refresh structural links, then check every unchecked scan."""
+    export_markets(connection, settings.markets_export_path)
     check_new_scans(
         connection,
         settings.snapshots_dir,

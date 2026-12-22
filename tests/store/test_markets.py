@@ -2,11 +2,15 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
+from pathlib import Path
 
 import duckdb
+import pytest
 
+from marlowe.clock import utc_now
 from marlowe.market_data import Market, Strike, StrikeType, Venue
-from marlowe.store.markets import load_markets, upsert_markets
+from marlowe.store.markets import export_markets, load_markets, read_market_export, upsert_markets
+from tests.factories import make_market, make_rung
 
 SEEN = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
 
@@ -72,3 +76,35 @@ def test_load_active_markets_round_trips(connection: duckdb.DuckDBPyConnection) 
     upsert_markets(connection, [MARKET, ladder, closed], SEEN)
     assert load_markets(connection, active_only=True) == [MARKET, ladder]
     assert len(load_markets(connection, active_only=False)) == 3
+
+
+def test_market_export_round_trips(connection: duckdb.DuckDBPyConnection, tmp_path: Path) -> None:
+    rung = make_rung(50_000)
+    closed = make_market(id="kalshi:OLD", status="finalized", result="yes")
+    upsert_markets(connection, [rung, closed], utc_now())
+    path = tmp_path / "markets.parquet"
+
+    assert export_markets(connection, path)
+
+    assert read_market_export(path, active_only=False) == [closed, rung]  # sorted by id
+    assert read_market_export(path, active_only=True) == [rung]
+    assert not path.with_name("markets.parquet.partial").exists()
+
+
+def test_market_export_replaces_the_previous_file(
+    connection: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    path = tmp_path / "markets.parquet"
+    upsert_markets(connection, [make_market(id="kalshi:A")], utc_now())
+    export_markets(connection, path)
+    upsert_markets(connection, [make_market(id="kalshi:B")], utc_now())
+    export_markets(connection, path)
+    assert [market.id for market in read_market_export(path, active_only=False)] == [
+        "kalshi:A",
+        "kalshi:B",
+    ]
+
+
+def test_reading_a_missing_export_explains_where_it_comes_from(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="marlowe scan"):
+        read_market_export(tmp_path / "markets.parquet", active_only=True)
