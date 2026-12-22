@@ -65,6 +65,11 @@ class Settings(BaseSettings):
         return self.data_dir / "markets.parquet"
 
     @property
+    def research_database_path(self) -> Path:
+        """Candidates, hand labels and LLM judgements: everything the scanner never writes."""
+        return self.data_dir / "research.duckdb"
+
+    @property
     def snapshots_dir(self) -> Path:
         """Root of the date-partitioned Parquet snapshot files."""
         return self.data_dir / "snapshots"

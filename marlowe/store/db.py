@@ -1,17 +1,35 @@
-"""DuckDB connection and schema migration.
+"""DuckDB connections and schema migration, for Marlowe's two databases.
 
-The schema lives in ``schema.sql``, which always describes the latest version and creates
-any missing table. A database made by older code is brought up to date by the steps in
-``MIGRATIONS``, each keyed by the version it upgrades from.
+- ``marlowe.duckdb`` (``schema.sql``): markets, structural links and violations. Only the
+  scanner writes it, and it holds it open all day.
+- ``research.duckdb`` (``research.sql``): candidate pairs, hand labels and LLM judgements.
+  Written by the research commands, which read markets from the scanner's Parquet export, so
+  both can run at once (DuckDB allows one writing process per database file).
+
+Each schema file always describes its latest version and creates any missing table. A database
+made by older code is brought up to date by the schema's migration steps, each keyed by the
+version it upgrades from.
 """
 
 import logging
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
 import duckdb
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Schema:
+    """One database's schema file, its current version and the steps up from older ones."""
+
+    resource: str
+    version: int
+    migrations: Mapping[int, Sequence[str]]
+
 
 SCHEMA_VERSION = 3
 
@@ -28,13 +46,21 @@ MIGRATIONS: dict[int, list[str]] = {
     2: ["ALTER TABLE markets ADD COLUMN IF NOT EXISTS underlying VARCHAR DEFAULT ''"],
 }
 
+MARKET_SCHEMA = Schema("schema.sql", SCHEMA_VERSION, MIGRATIONS)
+RESEARCH_SCHEMA = Schema("research.sql", 1, {})
 
-def connect(database_path: Path) -> duckdb.DuckDBPyConnection:
-    """Open the database, creating its folder if needed, and bring the schema up to date."""
+
+def connect(database_path: Path, schema: Schema = MARKET_SCHEMA) -> duckdb.DuckDBPyConnection:
+    """Open a database, creating its folder if needed, and bring its schema up to date."""
     database_path.parent.mkdir(parents=True, exist_ok=True)
     connection = duckdb.connect(str(database_path))
-    migrate(connection)
+    migrate(connection, schema)
     return connection
+
+
+def connect_research(database_path: Path) -> duckdb.DuckDBPyConnection:
+    """Open the research database (candidates, labels, LLM judgements)."""
+    return connect(database_path, RESEARCH_SCHEMA)
 
 
 def _record_version(connection: duckdb.DuckDBPyConnection, version: int) -> None:
@@ -43,27 +69,28 @@ def _record_version(connection: duckdb.DuckDBPyConnection, version: int) -> None
     )
 
 
-def migrate(connection: duckdb.DuckDBPyConnection) -> None:
+def migrate(connection: duckdb.DuckDBPyConnection, schema: Schema = MARKET_SCHEMA) -> None:
     """Create any missing tables, then upgrade an older database one version at a time."""
-    schema = files("marlowe.store").joinpath("schema.sql").read_text(encoding="utf-8")
+    statements = files("marlowe.store").joinpath(schema.resource).read_text(encoding="utf-8")
     connection.execute("BEGIN TRANSACTION")
     try:
-        connection.execute(schema)
+        connection.execute(statements)
         # fetchall, not fetchone: DuckDB refuses new work while a result is half-read.
         [(current,)] = connection.execute("SELECT max(version) FROM schema_version").fetchall()
         if current is None:
-            _record_version(connection, SCHEMA_VERSION)
-            logger.info("Initialised database schema at version %d", SCHEMA_VERSION)
-        elif current > SCHEMA_VERSION:
+            _record_version(connection, schema.version)
+            logger.info("Initialised %s at version %d", schema.resource, schema.version)
+        elif current > schema.version:
             raise RuntimeError(
-                f"database is at schema version {current}, newer than this code ({SCHEMA_VERSION})"
+                f"database is at {schema.resource} version {current}, "
+                f"newer than this code ({schema.version})"
             )
-        while current is not None and current < SCHEMA_VERSION:
-            for statement in MIGRATIONS[current]:
+        while current is not None and current < schema.version:
+            for statement in schema.migrations[current]:
                 connection.execute(statement)
             current += 1
             _record_version(connection, current)
-            logger.info("Migrated database schema to version %d", current)
+            logger.info("Migrated %s to version %d", schema.resource, current)
         connection.execute("COMMIT")
     except Exception:
         connection.execute("ROLLBACK")

@@ -4,7 +4,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from marlowe.store.db import SCHEMA_VERSION, connect, migrate
+from marlowe.store.db import RESEARCH_SCHEMA, SCHEMA_VERSION, connect, connect_research, migrate
 from marlowe.store.markets import upsert_markets
 from tests.factories import make_market
 
@@ -58,3 +58,20 @@ def test_reopening_an_existing_database_leaves_it_writable(tmp_path: Path) -> No
     connect(tmp_path / "db.duckdb").close()
     reopened = connect(tmp_path / "db.duckdb")
     assert upsert_markets(reopened, [make_market()], datetime(2026, 12, 21, tzinfo=UTC)) == 1
+
+
+def test_research_database_gets_its_own_tables(tmp_path: Path) -> None:
+    research = connect_research(tmp_path / "research.duckdb")
+    tables = {row[0] for row in research.execute("SHOW TABLES").fetchall()}
+    assert {"candidates", "labels", "llm_batches", "llm_judgements"} <= tables
+    assert "markets" not in tables
+    [(version,)] = research.execute("SELECT max(version) FROM schema_version").fetchall()
+    assert version == RESEARCH_SCHEMA.version
+
+
+def test_reopening_the_research_database_keeps_its_version(tmp_path: Path) -> None:
+    path = tmp_path / "research.duckdb"
+    connect_research(path).close()
+    research = connect_research(path)
+    [(count,)] = research.execute("SELECT count(*) FROM schema_version").fetchall()
+    assert count == 1
