@@ -13,7 +13,11 @@ dependencies = [
     "pyarrow>=27.0.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "typer>=0.29.5",
 ]
+
+[project.scripts]
+marlowe = "marlowe.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.12.7,<0.13.0"]
