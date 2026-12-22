@@ -1,15 +1,26 @@
-"""The markets table: write each scan's markets, read them back for linking."""
+"""The markets table: write each scan's markets, read them back for linking.
 
+After each scan the table is also exported to one Parquet file. DuckDB lets only one process
+write a database, and the scanner holds ``marlowe.duckdb`` open all day; tools that only need
+markets (embedding, candidate search, labeling) read the export instead, so they never have to
+stop the scanner.
+"""
+
+import logging
+import os
 from collections.abc import Iterable
 from datetime import datetime
 from decimal import Decimal
 from fractions import Fraction
+from pathlib import Path
 
 import duckdb
 import polars as pl
 
 from marlowe.clock import from_storage, to_storage
 from marlowe.market_data import Market, Strike, StrikeType, Venue
+
+logger = logging.getLogger(__name__)
 
 
 def _decimal_text(value: Fraction) -> str:
@@ -150,3 +161,45 @@ def load_markets(connection: duckdb.DuckDBPyConnection, *, active_only: bool) ->
         )
         for row in rows
     ]
+
+
+def _sql_text(value: str) -> str:
+    """A SQL string literal; DuckDB cannot bind parameters inside COPY or a view's file path."""
+    return "'" + value.replace("'", "''") + "'"
+
+
+def export_markets(connection: duckdb.DuckDBPyConnection, path: Path) -> bool:
+    """Write the whole markets table to ``path`` as Parquet; return whether it was replaced.
+
+    The file is written beside the target and swapped in, so a reader never sees half a file.
+    On Windows the swap fails while another process has the old file open; that export is
+    skipped with a warning and the next scan writes a fresh one.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    connection.execute(
+        f"COPY (SELECT * FROM markets ORDER BY id) TO {_sql_text(str(partial))} (FORMAT parquet)"
+    )
+    try:
+        os.replace(partial, path)
+    except PermissionError:
+        logger.warning("Markets export %s is in use; keeping the previous one", path)
+        partial.unlink(missing_ok=True)
+        return False
+    return True
+
+
+def read_market_export(path: Path, *, active_only: bool) -> list[Market]:
+    """Markets from a Parquet export, read without touching the scanner's database."""
+    if not path.exists():
+        raise FileNotFoundError(
+            f"no markets export at {path}; it is written by `marlowe scan` after each scan"
+        )
+    connection = duckdb.connect()
+    try:
+        connection.execute(
+            f"CREATE VIEW markets AS SELECT * FROM read_parquet({_sql_text(str(path))})"
+        )
+        return load_markets(connection, active_only=active_only)
+    finally:
+        connection.close()

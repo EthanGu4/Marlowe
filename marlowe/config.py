@@ -60,6 +60,11 @@ class Settings(BaseSettings):
         return self.data_dir / "marlowe.duckdb"
 
     @property
+    def markets_export_path(self) -> Path:
+        """Parquet copy of the markets table, rewritten after every scan."""
+        return self.data_dir / "markets.parquet"
+
+    @property
     def snapshots_dir(self) -> Path:
         """Root of the date-partitioned Parquet snapshot files."""
         return self.data_dir / "snapshots"
