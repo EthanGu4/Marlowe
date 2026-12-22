@@ -16,7 +16,7 @@ import duckdb
 from marlowe.clock import utc_now
 from marlowe.ingest.http_client import ApiError
 from marlowe.ingest.source import MarketSource, VenueScan
-from marlowe.store.db import upsert_markets
+from marlowe.store.markets import upsert_markets
 from marlowe.store.parquet import write_snapshots
 
 logger = logging.getLogger(__name__)

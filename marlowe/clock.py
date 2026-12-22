@@ -19,6 +19,11 @@ def parse_utc(text: str) -> datetime:
     return parsed.astimezone(UTC)
 
 
+def from_storage(ts: datetime) -> datetime:
+    """Turn a naive-UTC datetime read from storage back into an aware UTC datetime."""
+    return ts.replace(tzinfo=UTC)
+
+
 def to_storage(ts: datetime) -> datetime:
     """Convert an aware datetime to the naive-UTC form stored in DuckDB and Parquet."""
     if ts.tzinfo is None:
