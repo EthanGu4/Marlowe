@@ -8,8 +8,8 @@ from fractions import Fraction
 import duckdb
 import polars as pl
 
-from marlowe.clock import to_storage
-from marlowe.market_data import Market
+from marlowe.clock import from_storage, to_storage
+from marlowe.market_data import Market, Strike, StrikeType, Venue
 
 
 def _decimal_text(value: Fraction) -> str:
@@ -106,3 +106,40 @@ def upsert_markets(
     finally:
         connection.unregister("incoming_markets")
     return frame.height
+
+
+def _strike(strike_type: str | None, floor: float | None, cap: float | None) -> Strike | None:
+    return Strike(StrikeType(strike_type), floor, cap) if strike_type else None
+
+
+def load_active_markets(connection: duckdb.DuckDBPyConnection) -> list[Market]:
+    """Every market whose last scan saw it open for trading."""
+    rows = connection.execute(
+        """
+        SELECT id, venue, event_id, event_title, question, rules_text, category, close_ts,
+               status, result, fee_rate, outcome_label, exclusive_event,
+               strike_type, floor_strike, cap_strike
+        FROM markets
+        WHERE status = 'active'
+        ORDER BY id
+        """
+    ).fetchall()
+    return [
+        Market(
+            id=row[0],
+            venue=Venue(row[1]),
+            event_id=row[2],
+            event_title=row[3],
+            question=row[4],
+            rules_text=row[5],
+            category=row[6],
+            close_ts=from_storage(row[7]),
+            status=row[8],
+            result=row[9],
+            fee_rate=Fraction(row[10]),
+            outcome_label=row[11],
+            exclusive_event=row[12],
+            strike=_strike(row[13], row[14], row[15]),
+        )
+        for row in rows
+    ]

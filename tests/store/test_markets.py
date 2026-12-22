@@ -6,7 +6,7 @@ from fractions import Fraction
 import duckdb
 
 from marlowe.market_data import Market, Strike, StrikeType, Venue
-from marlowe.store.markets import upsert_markets
+from marlowe.store.markets import load_active_markets, upsert_markets
 
 SEEN = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
 
@@ -63,3 +63,10 @@ def test_upsert_stores_strike(connection: duckdb.DuckDBPyConnection) -> None:
     upsert_markets(connection, [ladder], SEEN)
     row = connection.execute("SELECT strike_type, floor_strike, cap_strike FROM markets")
     assert row.fetchone() == ("greater", 49999.5, None)
+
+
+def test_load_active_markets_round_trips(connection: duckdb.DuckDBPyConnection) -> None:
+    ladder = replace(MARKET, id="kalshi:LADDER", strike=Strike(StrikeType.GREATER, 49999.5, None))
+    closed = replace(MARKET, id="kalshi:CLOSED", status="finalized")
+    upsert_markets(connection, [MARKET, ladder, closed], SEEN)
+    assert load_active_markets(connection) == [MARKET, ladder]
