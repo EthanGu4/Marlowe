@@ -44,3 +44,11 @@ def test_write_then_read_back_through_view(tmp_path: Path) -> None:
 def test_empty_scan_writes_no_file(tmp_path: Path) -> None:
     assert write_snapshots([], tmp_path, SCAN, "kalshi") is None
     assert not any(tmp_path.iterdir())
+
+
+def test_view_works_on_a_read_only_database(tmp_path: Path) -> None:
+    write_snapshots([_snapshot("kalshi:A", 250_000)], tmp_path / "snapshots", SCAN, "kalshi")
+    duckdb.connect(str(tmp_path / "db.duckdb")).close()
+    read_only = duckdb.connect(str(tmp_path / "db.duckdb"), read_only=True)
+    create_snapshots_view(read_only, tmp_path / "snapshots")
+    assert read_only.execute("SELECT count(*) FROM snapshots").fetchone() == (1,)
