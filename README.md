@@ -28,6 +28,15 @@ uv run marlowe scan          # snapshot every venue every 5 minutes, until stopp
 uv run marlowe scan --once   # a single scan
 ```
 
+After each scan, `marlowe scan` also finds structural links (threshold ladders and mutually
+exclusive events), verifies them against the markets' written terms, and records every linked
+pair priced under $1 in the `violations` table. To run those checks on their own, and backfill
+any scans not yet checked, stop the scanner and run:
+
+```
+uv run marlowe check
+```
+
 Each scan stores markets and their resolution rules in `data/marlowe.duckdb` and writes
 top-of-book prices with sizes to `data/snapshots/date=YYYY-MM-DD/HHMMSS-<venue>.parquet`.
 Prices are integer micro-dollars and sizes integer micro-shares. To query the snapshots:
