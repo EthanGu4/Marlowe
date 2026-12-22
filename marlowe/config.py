@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     # Polymarket paging
     polymarket_max_pages_per_tag: int = Field(default=1000, gt=0)
 
+    # Embeddings for candidate search: a small sentence-transformers model run on the CPU.
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_batch_size: int = Field(default=64, gt=0)
+
     # HTTP behaviour: per-venue request budget, timeouts and retry backoff
     http_timeout_seconds: float = Field(default=20.0, gt=0)
     http_max_retries: int = Field(default=5, ge=0)
@@ -63,6 +67,11 @@ class Settings(BaseSettings):
     def markets_export_path(self) -> Path:
         """Parquet copy of the markets table, rewritten after every scan."""
         return self.data_dir / "markets.parquet"
+
+    @property
+    def embeddings_path(self) -> Path:
+        """Cache of market embeddings, keyed by market, rules hash and model."""
+        return self.data_dir / "embeddings.parquet"
 
     @property
     def research_database_path(self) -> Path:
