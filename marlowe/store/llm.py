@@ -17,6 +17,9 @@ from marlowe.money import Micros
 
 PENDING = "pending"
 SUCCEEDED = "succeeded"
+INVALID = "invalid"  # billed, but the answer did not parse or broke the schema
+REFUSED = "refused"  # billed; the model declined
+TRUNCATED = "truncated"  # billed; ran out of max_tokens or context before answering
 FAILED = "failed"  # errored, expired or canceled: not billed, so the pair may be sent again
 NO_COST = Micros(0)
 
@@ -156,6 +159,18 @@ def record_results(
     except Exception:
         connection.execute("ROLLBACK")
         raise
+
+
+def pending_requests(connection: duckdb.DuckDBPyConnection, batch_id: str) -> list[PairRequest]:
+    """The pairs of a batch still awaiting their answers."""
+    rows = connection.execute(
+        """
+        SELECT custom_id, market_a, market_b, rules_hash_a, rules_hash_b FROM llm_judgements
+        WHERE batch_id = ? AND status = ? ORDER BY custom_id
+        """,
+        [batch_id, PENDING],
+    ).fetchall()
+    return [PairRequest(*row) for row in rows]
 
 
 def uncollected_batches(connection: duckdb.DuckDBPyConnection) -> list[str]:
