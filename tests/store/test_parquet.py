@@ -1,0 +1,46 @@
+from datetime import UTC, datetime
+from pathlib import Path
+
+import duckdb
+
+from marlowe.market_data import PriceLevel, Snapshot
+from marlowe.money import Micros, MicroShares
+from marlowe.store.parquet import create_snapshots_view, write_snapshots
+
+SCAN = datetime(2026, 12, 21, 12, 5, 0, tzinfo=UTC)
+
+
+def _snapshot(market_id: str, yes_ask: int | None) -> Snapshot:
+    ask = None if yes_ask is None else PriceLevel(Micros(yes_ask), MicroShares(5_000_000))
+    return Snapshot(
+        market_id=market_id,
+        ts=SCAN,
+        yes_bid=PriceLevel(Micros(240_000), MicroShares(1_000_000)),
+        yes_ask=ask,
+        no_bid=None,
+        no_ask=None,
+        volume=MicroShares(0),
+    )
+
+
+def test_write_then_read_back_through_view(tmp_path: Path) -> None:
+    path = write_snapshots(
+        [_snapshot("kalshi:A", 250_000), _snapshot("kalshi:B", None)], tmp_path, SCAN, "kalshi"
+    )
+    assert path == tmp_path / "date=2026-12-21" / "120500-kalshi.parquet"
+
+    connection = duckdb.connect()
+    create_snapshots_view(connection, tmp_path)
+    rows = connection.execute(
+        "SELECT market_id, yes_ask, yes_ask_size, no_ask, date FROM snapshots ORDER BY market_id"
+    ).fetchall()
+    assert [row[:4] for row in rows] == [
+        ("kalshi:A", 250_000, 5_000_000, None),
+        ("kalshi:B", None, None, None),
+    ]
+    assert str(rows[0][4]) == "2026-12-21"
+
+
+def test_empty_scan_writes_no_file(tmp_path: Path) -> None:
+    assert write_snapshots([], tmp_path, SCAN, "kalshi") is None
+    assert not any(tmp_path.iterdir())
