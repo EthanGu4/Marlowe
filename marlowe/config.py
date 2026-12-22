@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     candidate_max_close_gap_days: int = Field(default=45, ge=0)
     candidate_category_groups: dict[str, str] = {"Elections": "Politics"}
 
+    # Hand labels: a seeded random sample from the front of the candidate queue.
+    label_pool_size: int = Field(default=1000, gt=0)
+    label_target: int = Field(default=200, gt=0)
+    label_seed: int = 7
+
     # HTTP behaviour: per-venue request budget, timeouts and retry backoff
     http_timeout_seconds: float = Field(default=20.0, gt=0)
     http_max_retries: int = Field(default=5, ge=0)

@@ -19,3 +19,9 @@ def test_candidates_command_is_registered() -> None:
     result = CliRunner().invoke(app, ["candidates", "--help"])
     assert result.exit_code == 0
     assert "candidate" in result.output
+
+
+def test_label_command_is_registered() -> None:
+    result = CliRunner().invoke(app, ["label", "--help"])
+    assert result.exit_code == 0
+    assert "label" in result.output

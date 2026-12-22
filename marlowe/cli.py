@@ -21,12 +21,15 @@ from marlowe.ingest.kalshi import KalshiSource
 from marlowe.ingest.polymarket import PolymarketSource
 from marlowe.ingest.snapshot import run_scan, scan_forever
 from marlowe.ingest.source import MarketSource
+from marlowe.labeling.sample import label_queue
+from marlowe.labeling.session import run_labeling
 from marlowe.links.candidates import CandidateFilter, find_candidates
 from marlowe.links.embed import SentenceTransformerEncoder, embed_markets
 from marlowe.money import parse_dollars, parse_shares
 from marlowe.pipeline import StructuralLinks, check_new_scans
-from marlowe.store.candidates import replace_candidates
+from marlowe.store.candidates import load_candidates, replace_candidates
 from marlowe.store.db import connect, connect_research
+from marlowe.store.labels import load_labels, save_label
 from marlowe.store.markets import export_markets, read_market_export
 
 app = typer.Typer(help="Find and measure mispricings between linked prediction markets.")
@@ -180,6 +183,44 @@ def candidates() -> None:
         len(markets),
         cross_venue,
     )
+
+
+@app.command()
+def label() -> None:
+    """Hand-label candidate pairs in the terminal: the answer key for the link finder.
+
+    Shows one pair at a time with both markets' full rules. Quit any time with q; the next
+    run continues the same sample until the target number of labels exists.
+    """
+    settings = get_settings()
+    _configure_logging(settings.log_level)
+    markets = {m.id: m for m in read_market_export(settings.markets_export_path, active_only=False)}
+    research = connect_research(settings.research_database_path)
+    try:
+        labeled = {(row.market_a, row.market_b) for row in load_labels(research)}
+        queue = label_queue(
+            load_candidates(research, limit=settings.label_pool_size),
+            labeled,
+            pool_size=settings.label_pool_size,
+            target=settings.label_target,
+            seed=settings.label_seed,
+        )
+        if not queue:
+            typer.echo(f"Nothing to label: {len(labeled)} labels already, or no candidates yet.")
+            return
+        saved = run_labeling(
+            queue,
+            markets,
+            ask=lambda prompt: typer.prompt(
+                prompt, prompt_suffix=" ", default="", show_default=False
+            ),
+            show=typer.echo,
+            save=lambda new_label: save_label(research, new_label),
+            now=utc_now,
+        )
+    finally:
+        research.close()
+    typer.echo(f"Saved {saved} labels ({len(labeled) + saved} in total).")
 
 
 if __name__ == "__main__":
