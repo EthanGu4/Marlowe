@@ -7,6 +7,7 @@ through the ``snapshots`` view. Prices are micro-dollars and sizes micro-shares 
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import polars as pl
@@ -48,6 +49,11 @@ def _snapshot_row(snapshot: Snapshot) -> dict[str, object]:
     }
 
 
+def snapshot_frame(snapshots: Sequence[Snapshot]) -> pl.DataFrame:
+    """Snapshot records as a table in the stored integer columns."""
+    return pl.DataFrame([_snapshot_row(s) for s in snapshots], schema=SNAPSHOT_SCHEMA)
+
+
 def write_snapshots(
     snapshots: Sequence[Snapshot], snapshots_dir: Path, scan_ts: datetime, source: str
 ) -> Path | None:
@@ -62,7 +68,7 @@ def write_snapshots(
     folder = snapshots_dir / f"date={stored_ts:%Y-%m-%d}"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{stored_ts:%H%M%S}-{source}.parquet"
-    frame = pl.DataFrame([_snapshot_row(s) for s in snapshots], schema=SNAPSHOT_SCHEMA)
+    frame = snapshot_frame(snapshots)
     temporary = path.with_suffix(".parquet.tmp")
     frame.write_parquet(temporary)
     temporary.replace(path)  # atomic, so readers never see a half-written file
@@ -102,20 +108,26 @@ def _level(price: int | None, size: int | None) -> PriceLevel | None:
     return PriceLevel(Micros(price), MicroShares(size))
 
 
+def read_snapshot_frame(paths: Sequence[Path]) -> pl.DataFrame:
+    """Load snapshot files as one table, in the integer columns of ``SNAPSHOT_SCHEMA``."""
+    if not paths:
+        return pl.DataFrame(schema=SNAPSHOT_SCHEMA)
+    return pl.concat([pl.read_parquet(path, schema=SNAPSHOT_SCHEMA) for path in paths])
+
+
+def snapshot_from_row(row: dict[str, Any]) -> Snapshot:
+    """One row of a snapshot table as a record."""
+    return Snapshot(
+        market_id=row["market_id"],
+        ts=from_storage(row["ts"]),
+        yes_bid=_level(row["yes_bid"], row["yes_bid_size"]),
+        yes_ask=_level(row["yes_ask"], row["yes_ask_size"]),
+        no_bid=_level(row["no_bid"], row["no_bid_size"]),
+        no_ask=_level(row["no_ask"], row["no_ask_size"]),
+        volume=None if row["volume"] is None else MicroShares(row["volume"]),
+    )
+
+
 def read_snapshots(paths: Sequence[Path]) -> list[Snapshot]:
     """Load snapshot files back into records."""
-    frames = [pl.read_parquet(path, schema=SNAPSHOT_SCHEMA) for path in paths]
-    if not frames:
-        return []
-    return [
-        Snapshot(
-            market_id=row["market_id"],
-            ts=from_storage(row["ts"]),
-            yes_bid=_level(row["yes_bid"], row["yes_bid_size"]),
-            yes_ask=_level(row["yes_ask"], row["yes_ask_size"]),
-            no_bid=_level(row["no_bid"], row["no_bid_size"]),
-            no_ask=_level(row["no_ask"], row["no_ask_size"]),
-            volume=None if row["volume"] is None else MicroShares(row["volume"]),
-        )
-        for row in pl.concat(frames).iter_rows(named=True)
-    ]
+    return [snapshot_from_row(row) for row in read_snapshot_frame(paths).iter_rows(named=True)]
