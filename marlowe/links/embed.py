@@ -2,7 +2,9 @@
 
 Embeddings are cached in one Parquet file keyed by market id, rules hash and model name: a
 market is embedded again only when its rules change or the model does, so a daily refresh
-costs seconds, not the minutes a full pass over ~125,000 markets takes.
+costs seconds, not the half hour a full pass over ~125,000 markets takes. That first pass runs
+in chunks and saves the cache after each one, so it reports progress and an interrupted run
+resumes instead of starting over.
 
 The model sits behind the small ``Encoder`` protocol. Tests use a fake encoder, and PyTorch is
 imported only when a real one is built, so the scanner never loads it.
@@ -22,6 +24,8 @@ import polars as pl
 from marlowe.market_data import Market
 
 logger = logging.getLogger(__name__)
+
+CHUNK_SIZE = 5_000  # markets per encode call between cache saves: about a minute on a laptop
 
 Vectors = npt.NDArray[np.float32]
 
@@ -90,12 +94,23 @@ def _write_cache(frame: pl.DataFrame, path: Path) -> None:
     os.replace(partial, path)
 
 
+def _with_vectors(rows: pl.DataFrame, vectors: Vectors) -> pl.DataFrame:
+    dimension = vectors.shape[1]
+    return rows.with_columns(pl.Series("vector", vectors, dtype=pl.Array(pl.Float32, dimension)))
+
+
+def _cache_frame(frame: pl.DataFrame, model_name: str) -> pl.DataFrame:
+    return frame.select("market_id", "rules_hash", pl.lit(model_name).alias("model"), "vector")
+
+
 def embed_markets(
-    markets: Sequence[Market], encoder: Encoder, cache_path: Path
+    markets: Sequence[Market], encoder: Encoder, cache_path: Path, chunk_size: int = CHUNK_SIZE
 ) -> MarketEmbeddings:
     """Embeddings for ``markets`` in the order given, reusing every still-valid cached vector.
 
-    The cache is rewritten with exactly these markets, so it never grows past the active set.
+    New vectors are computed ``chunk_size`` markets at a time, saving the cache after each
+    chunk. At the end the cache is rewritten with exactly these markets, so it never grows past
+    the active set.
     """
     cached = _read_cache(cache_path, encoder.model_name)
     wanted = pl.DataFrame(
@@ -108,37 +123,29 @@ def embed_markets(
     )
     if cached.is_empty():
         missing = wanted
-        reused = pl.DataFrame()
+        merged = pl.DataFrame()
     else:
-        reused = wanted.join(
+        merged = wanted.join(
             cached.select("market_id", "rules_hash", "vector"),
             on=["market_id", "rules_hash"],
             how="inner",
         )
-        missing = wanted.join(reused.select("market_id"), on="market_id", how="anti")
-    logger.info("Embeddings: %d cached, %d to compute", reused.height, missing.height)
+        missing = wanted.join(merged.select("market_id"), on="market_id", how="anti")
+    logger.info("Embeddings: %d cached, %d to compute", merged.height, missing.height)
 
-    if missing.height:
-        new_vectors = encoder.encode(missing["text"].to_list())
-        dimension = new_vectors.shape[1]
-        fresh = missing.with_columns(
-            pl.Series("vector", new_vectors, dtype=pl.Array(pl.Float32, dimension))
-        )
-        merged = fresh if reused.is_empty() else pl.concat([reused, fresh], how="vertical")
-    else:
-        merged = reused
+    for start in range(0, missing.height, chunk_size):
+        chunk = missing.slice(start, chunk_size)
+        fresh = _with_vectors(chunk, encoder.encode(chunk["text"].to_list()))
+        merged = fresh if merged.is_empty() else pl.concat([merged, fresh], how="vertical")
+        _write_cache(_cache_frame(merged, encoder.model_name), cache_path)  # resume point
+        logger.info("Embedded %d of %d markets", start + chunk.height, missing.height)
 
     if merged.is_empty():
         return MarketEmbeddings([], np.zeros((0, 0), dtype=np.float32))
     ordered = wanted.select("market_id").join(
         merged, on="market_id", how="left", maintain_order="left"
     )
-    _write_cache(
-        ordered.select(
-            "market_id", "rules_hash", pl.lit(encoder.model_name).alias("model"), "vector"
-        ),
-        cache_path,
-    )
+    _write_cache(_cache_frame(ordered, encoder.model_name), cache_path)
     return MarketEmbeddings(
         market_ids=ordered["market_id"].to_list(),
         vectors=ordered["vector"].to_numpy().astype(np.float32, copy=False),
