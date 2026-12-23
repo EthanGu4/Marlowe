@@ -6,8 +6,6 @@ markets (embedding, candidate search, labeling) read the export instead, so they
 stop the scanner.
 """
 
-import logging
-import os
 from collections.abc import Iterable
 from datetime import datetime
 from decimal import Decimal
@@ -19,8 +17,7 @@ import polars as pl
 
 from marlowe.clock import from_storage, to_storage
 from marlowe.market_data import Market, Strike, StrikeType, Venue
-
-logger = logging.getLogger(__name__)
+from marlowe.store.parquet_export import export_query, sql_text
 
 
 def _decimal_text(value: Fraction) -> str:
@@ -163,30 +160,9 @@ def load_markets(connection: duckdb.DuckDBPyConnection, *, active_only: bool) ->
     ]
 
 
-def _sql_text(value: str) -> str:
-    """A SQL string literal; DuckDB cannot bind parameters inside COPY or a view's file path."""
-    return "'" + value.replace("'", "''") + "'"
-
-
 def export_markets(connection: duckdb.DuckDBPyConnection, path: Path) -> bool:
-    """Write the whole markets table to ``path`` as Parquet; return whether it was replaced.
-
-    The file is written beside the target and swapped in, so a reader never sees half a file.
-    On Windows the swap fails while another process has the old file open; that export is
-    skipped with a warning and the next scan writes a fresh one.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".partial")
-    connection.execute(
-        f"COPY (SELECT * FROM markets ORDER BY id) TO {_sql_text(str(partial))} (FORMAT parquet)"
-    )
-    try:
-        os.replace(partial, path)
-    except PermissionError:
-        logger.warning("Markets export %s is in use; keeping the previous one", path)
-        partial.unlink(missing_ok=True)
-        return False
-    return True
+    """Write the whole markets table to ``path`` as Parquet; return whether it was replaced."""
+    return export_query(connection, "SELECT * FROM markets ORDER BY id", path)
 
 
 def read_market_export(path: Path, *, active_only: bool) -> list[Market]:
@@ -198,7 +174,7 @@ def read_market_export(path: Path, *, active_only: bool) -> list[Market]:
     connection = duckdb.connect()
     try:
         connection.execute(
-            f"CREATE VIEW markets AS SELECT * FROM read_parquet({_sql_text(str(path))})"
+            f"CREATE VIEW markets AS SELECT * FROM read_parquet({sql_text(str(path))})"
         )
         return load_markets(connection, active_only=active_only)
     finally:
