@@ -67,8 +67,11 @@ while `marlowe scan` keeps going.
 ```
 uv run marlowe candidates    # embed markets, build the queue of similar cross-event pairs
 uv run marlowe label         # hand-label pairs in the terminal (the answer key); q to stop
+uv run marlowe relabel TEXT  # show labeled pairs mentioning TEXT again, to fix a slip
 uv run marlowe llm-label     # ask Claude to judge pairs from the front of the queue
+uv run marlowe nli-label     # free baseline: judge the labeled pairs with a local NLI model
 uv run marlowe report        # finder precision and recall against the hand labels
+uv run marlowe report --finder nli   # the same for the NLI baseline
 ```
 
 `candidates` embeds every active market with a small local model the first time (about half
