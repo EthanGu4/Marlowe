@@ -28,6 +28,8 @@ def save_model_judgements(
     judged_ts: datetime,
 ) -> None:
     """Record judgements; judging the same pair against the same rules again replaces it."""
+    if not judgements:  # DuckDB's executemany refuses an empty list
+        return
     connection.executemany(
         """
         INSERT OR REPLACE INTO model_judgements
