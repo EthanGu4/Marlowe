@@ -13,9 +13,10 @@ class Relation(StrEnum):
 
 
 class LinkSource(StrEnum):
-    """Where a link came from. Structural links are read off the venue's own structure."""
+    """Where a link came from: read off the venue's own structure, or hand-labeled."""
 
     STRUCTURAL = "structural"
+    HUMAN = "human"
 
 
 @dataclass(frozen=True)
