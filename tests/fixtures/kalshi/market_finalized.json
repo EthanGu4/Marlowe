@@ -1,0 +1,11 @@
+{
+  "market": {
+    "ticker": "KXMVECROSSCATEGORY-S2026OQEE6NXJ7CXCNMXS-DZMA2MK3B",
+    "event_ticker": "KXMVECROSSCATEGORY-S2026OQEE6NXJ7CXCNMXS",
+    "status": "finalized",
+    "result": "no",
+    "close_time": "2026-12-23T23:00:00Z",
+    "settlement_ts": "2026-12-23T23:00:53.922986Z",
+    "yes_sub_title": "no Target Price: $47,036.78,yes Target price: 1.06750,no Target price: 1.27564,yes Target price: 1.43668"
+  }
+}

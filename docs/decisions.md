@@ -336,3 +336,17 @@ January 2028. Real cross-venue disagreement, but long-dated gaps pay less than c
 - The funnel (`evaluate/funnel.py`) counts episodes at each stage: seen, after fees, tradable
   (cleared the buffer at real size), entered a scan later, still open.
 
+
+## 2026-12-24: Settling paper trades against real results
+
+- After every scan, the scanner asks the venues about markets held in open paper trades whose
+  close time has passed (`ingest/results.py`): Kalshi `GET /markets/{ticker}`, Polymarket Gamma
+  `GET /markets?condition_ids=...`. A handful of requests per scan at most.
+- Kalshi counts as resolved only at `status` `finalized` or `settled` with `result` `yes` or
+  `no`. Polymarket only when `closed` and `outcomePrices` are exactly 1 and 0 on a Yes/No
+  market; a 50-50 split, or closed but unresolved, waits. Both shapes come from live responses
+  read on 2026-12-23 (recorded in `tests/fixtures`).
+- A stored result is never overwritten by the open-market scan (`coalesce` in the upsert).
+- The desk then settles each trade once all its legs have a result, and logs an error if a
+  payout falls below its guarantee, which would mean a link was wrong.
+- Until a held market closes this does nothing: today's 8 trades resolve in 2027 and 2028.
