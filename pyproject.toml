@@ -50,6 +50,11 @@ python_version = "3.12"
 strict = true
 packages = ["marlowe"]
 
+[[tool.mypy.overrides]]
+# scipy ships no type information; only checks/lp_groups.py calls it (linprog).
+module = ["scipy.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
