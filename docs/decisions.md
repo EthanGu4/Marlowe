@@ -294,3 +294,30 @@ labels give 248 links. 1,964 violation observations; 23 flagged episodes on 10 l
   if he accepts the nomination, Polymarket's on the first nominee who accepts, so a late
   replacement would split them.
 
+## 2026-12-24: The paper desk
+
+- **When it enters.** One trade per violation episode, at the first scan the episode clears
+  the buffer at real size (`violations.first_flagged_ts`, schema version 5). The desk enters at
+  the *next* scan on disk, at that scan's asks, re-pricing the bundle with fees and size from
+  scratch. If the bundle no longer clears the buffer then, the trade is recorded as `gone`:
+  the honest count of chances no one could have taken. Tests pin both cases (entry at the
+  later, narrower price; a gap closed by the next scan).
+- **What it holds.** Every leg to resolution. Settlement pays $1 a share on legs whose outcome
+  is the market's result and checks the total against the guarantee; less means `broken`,
+  a link that allowed an outcome it ruled out, logged as an error. A property test checks
+  that any entered bundle pays its guarantee in every outcome its link allows.
+- **What it reports.** Return on locked capital (cost plus fees) until the last leg's market
+  closes, annualized simply (total x 365 / days), not compounded, since the money cannot be
+  reused before then.
+- Trade ids are the subject id plus detection time, so re-checking history (a label change
+  restarts the hand-labeled ledger) never enters the same chance twice.
+- Not yet: the scanner ingests open markets only, so results never arrive and nothing settles.
+  A results fetch for the markets in open trades is the next piece.
+
+**First run (86 scans to 2026-12-23 22:00 UTC, corrected labels).** The three fake edges from
+mislabeled pairs are gone. 20 flagged episodes: 12 had closed by the next scan (10 of them
+Tucker Carlson in New Hampshire, flickering in and out), 8 were entered. $546 of capital for
+$8.58 of guaranteed profit, 1.0% to 2.1% per trade, but locked until 2027 or 2028: 0.5% to 2.1%
+a year. The largest is Howard Lutnick leaving the administration, $195.82 for $4.18 by
+January 2028. Real cross-venue disagreement, but long-dated gaps pay less than cash.
+
