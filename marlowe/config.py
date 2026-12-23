@@ -112,6 +112,11 @@ class Settings(BaseSettings):
         return self.data_dir / "markets.parquet"
 
     @property
+    def labeled_links_path(self) -> Path:
+        """Hand-labeled links, written by the research commands for the scanner's checks."""
+        return self.data_dir / "labeled_links.parquet"
+
+    @property
     def embeddings_path(self) -> Path:
         """Cache of market embeddings, keyed by market, rules hash and model."""
         return self.data_dir / "embeddings.parquet"

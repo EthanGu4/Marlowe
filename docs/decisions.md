@@ -256,3 +256,41 @@ contradictions (22 of 37 "B implies A" became "excludes"): the rules of two venu
 of one question read alike but share no premise and hypothesis structure. Zero-shot NLI is not
 a usable link finder here; it is the floor a fine-tuned model or the LLM has to beat.
 
+## 2026-12-24: Hand-labeled links reach the price checks
+
+A hand label is the one link evidence a person checked against both markets' full rules, so
+labels that claim a link become verified links (`source = human`): "A implies B" one link,
+"B implies A" the same turned round, equivalent both directions, excludes one unordered link.
+They carry the rules hashes the person read, so a rules change on either market drops the link
+until someone judges the new rules.
+
+- The research commands write the link labels to `data/labeled_links.parquet` after `label`
+  and `relabel`; the scanner reads it each cycle. A file, not a shared database, for the same
+  reason the scanner exports markets: neither side ever waits on the other's DuckDB lock.
+- The labeled links have their own ledger (`checked_labeled_scans`, violations with subject
+  `labeled_link`). A fingerprint of the links is kept in `ledger_state`; when labels change,
+  the ledger and its violations are cleared and every scan on disk is checked again with the
+  current labels. A link a person takes back is marked unverified in `links`.
+
+**Finding (84 scans, 2026-12-22 to 12-23, labels before the ten re-checks).** The 157 link
+labels give 248 links. 1,964 violation observations; 23 flagged episodes on 10 links.
+
+- The three largest edges came from three of the labels the consistency check flagged as
+  slips: House against Senate subpoena of Kash Patel (22c per $1 after fees), West Virginia
+  against Virginia data center moratoriums (10c), Elon Musk against Eric Trump subpoenas
+  (10c). Wrong links make the most attractive fake arbitrage: this is rule 6 in action.
+- The rest are small and real-looking, the two venues disagreeing by a few points on the same
+  question: Howard Lutnick leaving the administration (Kalshi Yes 62c, Polymarket Yes 57c:
+  Polymarket Yes plus Kalshi No costs 96c, about 2.1c per $1 after both fees, on 200 shares,
+  $4.22 in all, checked by hand), Andy Beshear for VP (1.3c, $2.58), Tucker Carlson in the New
+  Hampshire, Nevada and South Carolina primaries (1.0 to 1.7c, under $1.25 each), James
+  Talarico for VP (1.3c, $0.35), Jensen Huang subpoena (1.0c, $0.10).
+- All of them settle in 2028. 2.1c per $1 held for a year is about 2% a year, and 1.3c held
+  for 23 months is under 1% a year: below what cash earns. Long-dated cross-venue gaps are
+  real but not worth the capital. Short-dated pairs (games, events days away) would turn
+  capital over fast enough to matter, but Polymarket's sports markets named by team are not
+  ingested yet, so the candidate queue holds almost none.
+- The rules still differ at the edges even on true pairs: Kalshi's Beshear market resolves Yes
+  if he accepts the nomination, Polymarket's on the first nominee who accepts, so a late
+  replacement would split them.
+

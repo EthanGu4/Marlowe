@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS violations (
     max_size                 BIGINT NOT NULL,
     flagged_scans            INTEGER NOT NULL,     -- scans above the buffer at minimum size
     -- added in schema version 4
-    subject                  VARCHAR NOT NULL DEFAULT 'link'  -- link | group
+    subject                  VARCHAR NOT NULL DEFAULT 'link'  -- link | group | labeled_link
 );
 
 -- Scans each checker has processed, so a rerun only checks new ones (and backfills history).
@@ -94,6 +94,21 @@ CREATE TABLE IF NOT EXISTS checked_scans (
     violations      INTEGER NOT NULL,
     flagged         INTEGER NOT NULL,
     checked_ts      TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS checked_labeled_scans (
+    scan_ts         TIMESTAMP PRIMARY KEY,
+    links_checked   INTEGER NOT NULL,
+    violations      INTEGER NOT NULL,
+    flagged         INTEGER NOT NULL,
+    checked_ts      TIMESTAMP NOT NULL
+);
+
+-- What each ledger last checked against. The hand-labeled links change when labels do, and
+-- then their ledger starts over, so every scan on disk is checked with the current labels.
+CREATE TABLE IF NOT EXISTS ledger_state (
+    ledger      VARCHAR PRIMARY KEY,
+    fingerprint VARCHAR NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS checked_group_scans (

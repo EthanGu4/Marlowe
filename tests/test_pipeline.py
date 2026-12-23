@@ -5,14 +5,18 @@ from pathlib import Path
 
 import pytest
 
+from marlowe.links.pair_relation import PairRelation
+from marlowe.market_data import Venue
 from marlowe.money import Micros, MicroShares
-from marlowe.pipeline import CheckRun, StructuralLinks, check_new_scans
+from marlowe.pipeline import CheckRun, StructuralLinks, check_new_scans, refresh_labeled_links
 from marlowe.store.db import connect
+from marlowe.store.labeled_links import export_labeled_links
+from marlowe.store.labels import Label
 from marlowe.store.markets import upsert_markets
 from marlowe.store.parquet import write_snapshots
 from marlowe.store.violations import Ledger, record_scan_violations
 from tests.checks.test_lp_groups import _snapshot
-from tests.factories import make_rung
+from tests.factories import make_market, make_rung
 from tests.links.test_groups import candidate
 
 SEEN = datetime(2026, 12, 21, tzinfo=UTC)
@@ -69,3 +73,46 @@ def test_group_check_backfills_scans_the_pair_check_already_did(tmp_path: Path) 
     )
     assert all(run.scans_checked == 0 for run in again.values())
     assert connection.execute("SELECT subject FROM violations").fetchall() == [("group",)]
+
+
+def test_hand_labeled_links_are_checked_and_rechecked_when_labels_change(
+    tmp_path: Path,
+) -> None:
+    connection = connect(tmp_path / "db.duckdb")
+    kalshi = make_market(id="kalshi:K", event_id="K", fee_rate=Fraction(0))
+    poly = make_market(
+        id="polymarket:P", venue=Venue.POLYMARKET, event_id="P", fee_rate=Fraction(0)
+    )
+    upsert_markets(connection, [kalshi, poly], SEEN)
+    snapshots_dir = tmp_path / "snapshots"
+    # Both markets price Yes at 40c and No at 55c: if they are equivalent, either bundle
+    # (Yes on one, No on the other) costs 95c and pays $1.
+    quotes = [_snapshot(market, yes="0.40", no="0.55") for market in (kalshi, poly)]
+    write_snapshots(quotes, snapshots_dir, SEEN, source="kalshi")
+    findings = StructuralLinks().refresh(connection)
+    export = tmp_path / "labeled_links.parquet"
+
+    def label(relation: PairRelation) -> Label:
+        return Label(
+            "kalshi:K", "polymarket:P", kalshi.rules_hash, poly.rules_hash, relation, "human", SEEN
+        )
+
+    def check() -> dict[Ledger, CheckRun]:
+        labeled = refresh_labeled_links(connection, export)
+        return check_new_scans(
+            connection, snapshots_dir, findings, labeled, buffer=Micros(0), min_size=MicroShares(0)
+        )
+
+    export_labeled_links([label(PairRelation.EQUIVALENT)], export)
+    assert check()[Ledger.LABELED] == CheckRun(scans_checked=1, violations=2, flagged=2)
+    assert check()[Ledger.LABELED].scans_checked == 0  # nothing new, nothing redone
+
+    # Taking the link back re-checks history without it and retires the stored links.
+    export_labeled_links([label(PairRelation.NONE)], export)
+    assert check()[Ledger.LABELED] == CheckRun(scans_checked=1, violations=0, flagged=0)
+    assert connection.execute(
+        "SELECT count(*) FROM violations WHERE subject = 'labeled_link'"
+    ).fetchall() == [(0,)]
+    assert connection.execute(
+        "SELECT count(*) FROM links WHERE source = 'human' AND verified"
+    ).fetchall() == [(0,)]
