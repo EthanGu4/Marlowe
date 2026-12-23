@@ -40,6 +40,26 @@ own, and backfill any scans not yet checked, stop the scanner and run:
 uv run marlowe check
 ```
 
+Hand-labeled links are checked too: `marlowe label` and `marlowe relabel` write the pairs a
+person judged linked to `data/labeled_links.parquet`, and the scanner prices them each cycle
+(`subject = 'labeled_link'`), re-checking every scan on disk whenever the labels change.
+
+**The paper desk** then trades every episode that cleared the 1c buffer at real size: it
+enters one scan later, at that scan's asks, or records the chance as gone if the gap closed;
+holds every leg to resolution; and checks each payout against its guarantee (`paper_trades`).
+
+## The dashboard
+
+```
+uv run streamlit run marlowe/app/main.py
+```
+
+Opens at http://localhost:8765 (local only). Four tabs: the funnel from apparent mispricing to
+trades actually entered, the paper desk's bets and their locked-in return per year against
+cash, each mispricing with its bundle cost and both venues' prices over time, and a search
+over every market's price history. It reads only Parquet files the scanner rewrites after
+each round of checks (`data/reports/`), so it runs alongside the scanner.
+
 Each scan stores markets and their resolution rules in `data/marlowe.duckdb` and writes
 top-of-book prices with sizes to `data/snapshots/date=YYYY-MM-DD/HHMMSS-<venue>.parquet`.
 Prices are integer micro-dollars and sizes integer micro-shares. To query the snapshots:

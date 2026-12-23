@@ -321,3 +321,18 @@ $8.58 of guaranteed profit, 1.0% to 2.1% per trade, but locked until 2027 or 202
 a year. The largest is Howard Lutnick leaving the administration, $195.82 for $4.18 by
 January 2028. Real cross-venue disagreement, but long-dated gaps pay less than cash.
 
+## 2026-12-24: The dashboard
+
+- Streamlit (already in the planned stack) with Altair charts, run with
+  `uv run streamlit run marlowe/app/main.py`. It listens on localhost only
+  (`.streamlit/config.toml`).
+- It never opens the scanner's database, which DuckDB lets only one process hold: the scanner
+  rewrites `data/reports/{violations,paper_trades,checked_scans}.parquet` after every round of
+  checks, and the dashboard reads those, `markets.parquet` and the snapshot files.
+- Charts follow one set of rules: one y-axis each, colour by venue from a colour-blind-checked
+  pair (blue, orange), tooltips on every mark, light theme (the palette is checked against
+  white). Price lines break wherever no scan ran for more than 15 minutes, so a night the
+  scanner was off is never drawn as prices holding still.
+- The funnel (`evaluate/funnel.py`) counts episodes at each stage: seen, after fees, tradable
+  (cleared the buffer at real size), entered a scan later, still open.
+

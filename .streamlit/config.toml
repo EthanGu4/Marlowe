@@ -1,0 +1,12 @@
+# The dashboard is for this machine only: never listen on the network.
+[server]
+address = "localhost"
+port = 8765
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+# The chart palette is checked against a white surface.
+[theme]
+base = "light"

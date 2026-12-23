@@ -17,6 +17,7 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "scipy>=1.18.1",
     "sentence-transformers>=6.3.0",
+    "streamlit>=1.59.1",
     "typer>=0.29.5",
 ]
 
