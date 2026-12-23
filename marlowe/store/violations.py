@@ -25,10 +25,18 @@ class Ledger(StrEnum):
 
     PAIRS = "link"
     GROUPS = "group"
+    LABELED = "labeled_link"  # hand-labeled cross-venue links
 
     @property
     def table(self) -> str:
-        return "checked_scans" if self is Ledger.PAIRS else "checked_group_scans"
+        return _LEDGER_TABLES[self]
+
+
+_LEDGER_TABLES = {
+    Ledger.PAIRS: "checked_scans",
+    Ledger.GROUPS: "checked_group_scans",
+    Ledger.LABELED: "checked_labeled_scans",
+}
 
 
 class CheckedBundle(Protocol):
@@ -128,6 +136,32 @@ def record_scan_violations(
     finally:
         connection.unregister("scan_violations")
     return sum(flags)
+
+
+def restart_ledger_if_changed(
+    connection: duckdb.DuckDBPyConnection, ledger: Ledger, fingerprint: str
+) -> bool:
+    """Forget a ledger's scans and violations when what it checks has changed.
+
+    Returns whether it restarted. The next check then backfills every scan on disk.
+    """
+    rows = connection.execute(
+        "SELECT fingerprint FROM ledger_state WHERE ledger = ?", [str(ledger)]
+    ).fetchall()
+    if rows and rows[0][0] == fingerprint:
+        return False
+    connection.execute("BEGIN TRANSACTION")
+    try:
+        connection.execute(f"DELETE FROM {ledger.table}")  # table name from the enum
+        connection.execute("DELETE FROM violations WHERE subject = ?", [str(ledger)])
+        connection.execute(
+            "INSERT OR REPLACE INTO ledger_state VALUES (?, ?)", [str(ledger), fingerprint]
+        )
+        connection.execute("COMMIT")
+    except Exception:
+        connection.execute("ROLLBACK")
+        raise
+    return True
 
 
 def checked_scan_times(connection: duckdb.DuckDBPyConnection, ledger: Ledger) -> set[datetime]:
