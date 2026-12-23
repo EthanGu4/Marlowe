@@ -21,6 +21,8 @@ import polars as pl
 from marlowe.checks.group_violations import CheckableGroups, find_group_violations
 from marlowe.checks.violations import CheckableLinks, find_violations
 from marlowe.clock import utc_now
+from marlowe.desk.runner import Repricer, run_desk
+from marlowe.desk.trades import PricedBundle
 from marlowe.links.groups import LinkGroup, find_exclusive_groups
 from marlowe.links.labeled import links_fingerprint, links_from_labels
 from marlowe.links.link import Link, LinkSource
@@ -123,6 +125,30 @@ def refresh_labeled_links(connection: duckdb.DuckDBPyConnection, export_path: Pa
 Finder = Callable[[pl.DataFrame], Sequence[CheckedBundle]]
 
 
+def _link_repricer(checkable: CheckableLinks) -> Repricer:
+    """Prices one link in one scan, for the paper desk's entry a scan after detection."""
+
+    def reprice(link_id: str, frame: pl.DataFrame) -> PricedBundle | None:
+        link = checkable.links.get(link_id)
+        if link is None:  # its rules changed since detection: never enter on old evidence
+            return None
+        found = find_violations(CheckableLinks.build([link], checkable.markets), frame)
+        return found[0] if found else None
+
+    return reprice
+
+
+def _group_repricer(checkable: CheckableGroups) -> Repricer:
+    def reprice(group_id: str, frame: pl.DataFrame) -> PricedBundle | None:
+        group = checkable.groups.get(group_id)
+        if group is None:
+            return None
+        found = find_group_violations(CheckableGroups.build([group], checkable.markets), frame)
+        return found[0] if found else None
+
+    return reprice
+
+
 def _check_ledger(
     connection: duckdb.DuckDBPyConnection,
     ledger: Ledger,
@@ -191,6 +217,12 @@ def check_new_scans(
         )
         for ledger, (find, subjects) in finders.items()
     }
+    repricers = {
+        Ledger.PAIRS: _link_repricer(pairs),
+        Ledger.GROUPS: _group_repricer(groups),
+        Ledger.LABELED: _link_repricer(labeled),
+    }
+    run_desk(connection, scans, repricers, markets, buffer=buffer, min_size=min_size)
     for ledger, run in runs.items():
         logger.info(
             "Checked %d scans against %d %ss: %d violations, %d flagged",

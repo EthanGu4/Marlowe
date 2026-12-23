@@ -83,7 +83,9 @@ CREATE TABLE IF NOT EXISTS violations (
     max_size                 BIGINT NOT NULL,
     flagged_scans            INTEGER NOT NULL,     -- scans above the buffer at minimum size
     -- added in schema version 4
-    subject                  VARCHAR NOT NULL DEFAULT 'link'  -- link | group | labeled_link
+    subject                  VARCHAR NOT NULL DEFAULT 'link',  -- link | group | labeled_link
+    -- added in schema version 5: the first scan the episode cleared the buffer at real size
+    first_flagged_ts         TIMESTAMP
 );
 
 -- Scans each checker has processed, so a rerun only checks new ones (and backfills history).
@@ -94,6 +96,26 @@ CREATE TABLE IF NOT EXISTS checked_scans (
     violations      INTEGER NOT NULL,
     flagged         INTEGER NOT NULL,
     checked_ts      TIMESTAMP NOT NULL
+);
+
+-- The paper desk: one simulated trade per flagged episode, entered one scan after detection
+-- at that scan's prices (no lookahead), held to resolution. Status: open, gone (no longer
+-- worth entering one scan later), settled, broken (paid less than guaranteed: a wrong link).
+CREATE TABLE IF NOT EXISTS paper_trades (
+    id                VARCHAR PRIMARY KEY,   -- subject id + detection time
+    subject           VARCHAR NOT NULL,      -- link | group | labeled_link
+    subject_id        VARCHAR NOT NULL,
+    detected_ts       TIMESTAMP NOT NULL,
+    entry_ts          TIMESTAMP NOT NULL,
+    status            VARCHAR NOT NULL,
+    legs              VARCHAR NOT NULL,      -- JSON list of market, outcome, price, shares, cost, fee
+    size              BIGINT NOT NULL,       -- micro-shares of guaranteed $1 payout
+    cost              BIGINT NOT NULL,
+    fees              BIGINT NOT NULL,
+    guaranteed_payout BIGINT NOT NULL,
+    resolve_by_ts     TIMESTAMP,             -- latest close of the legs' markets
+    settled_ts        TIMESTAMP,
+    settled_payout    BIGINT
 );
 
 CREATE TABLE IF NOT EXISTS checked_labeled_scans (

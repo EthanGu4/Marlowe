@@ -104,25 +104,29 @@ def record_scan_violations(
                     max_net_edge_per_share = greatest(max_net_edge_per_share, s.net_per_share),
                     max_net_edge = greatest(max_net_edge, s.net),
                     max_size = greatest(max_size, s.size),
-                    flagged_scans = flagged_scans + s.flagged
+                    flagged_scans = flagged_scans + s.flagged,
+                    first_flagged_ts = coalesce(
+                        first_flagged_ts, CASE WHEN s.flagged > 0 THEN ?::TIMESTAMP END
+                    )
                 FROM scan_violations s
                 WHERE violations.link_id = s.link_id AND violations.last_seen_ts = ?
                     AND violations.subject = ?
                 """,
-                [now, previous, str(ledger)],
+                [now, now, previous, str(ledger)],
             )
         connection.execute(
             """
             INSERT INTO violations
             SELECT s.link_id || '@' || strftime(?, '%Y%m%dT%H%M%S'), s.link_id, ?, ?, 1,
-                   s.gross, s.net_per_share, s.net, s.size, s.flagged, ?
+                   s.gross, s.net_per_share, s.net, s.size, s.flagged, ?,
+                   CASE WHEN s.flagged > 0 THEN ?::TIMESTAMP END
             FROM scan_violations s
             WHERE NOT EXISTS (
                 SELECT 1 FROM violations v
                 WHERE v.link_id = s.link_id AND v.last_seen_ts = ? AND v.subject = ?
             )
             """,
-            [now, now, now, str(ledger), now, str(ledger)],
+            [now, now, now, str(ledger), now, now, str(ledger)],
         )
         connection.execute(
             f"INSERT INTO {ledger.table} "  # table name from the enum, never from input

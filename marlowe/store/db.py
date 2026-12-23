@@ -31,7 +31,7 @@ class Schema:
     migrations: Mapping[int, Sequence[str]]
 
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 MIGRATIONS: dict[int, list[str]] = {
     # 1 -> 2: market structure for structural links (ladders and exclusive events).
@@ -46,6 +46,8 @@ MIGRATIONS: dict[int, list[str]] = {
     2: ["ALTER TABLE markets ADD COLUMN IF NOT EXISTS underlying VARCHAR DEFAULT ''"],
     # 3 -> 4: link groups. Their tables come from schema.sql; violations learn their subject.
     3: ["ALTER TABLE violations ADD COLUMN IF NOT EXISTS subject VARCHAR DEFAULT 'link'"],
+    # 4 -> 5: when an episode first cleared the buffer, so the paper desk can enter after it.
+    4: ["ALTER TABLE violations ADD COLUMN IF NOT EXISTS first_flagged_ts TIMESTAMP"],
 }
 
 MARKET_SCHEMA = Schema("schema.sql", SCHEMA_VERSION, MIGRATIONS)

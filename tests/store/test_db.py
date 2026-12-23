@@ -43,7 +43,7 @@ def test_migrates_a_version_1_database_and_keeps_its_rows(tmp_path: Path) -> Non
 
     connection = connect(path)
     versions = connection.execute("SELECT version FROM schema_version ORDER BY 1").fetchall()
-    assert versions == [(1,), (2,), (3,), (4,)]
+    assert versions == [(1,), (2,), (3,), (4,), (5,)]
     rows = connection.execute(
         "SELECT id, outcome_label, exclusive_event, strike_type FROM markets"
     ).fetchall()
@@ -81,6 +81,7 @@ def test_version_3_violations_are_marked_as_pair_violations(tmp_path: Path) -> N
     path = tmp_path / "v3.duckdb"
     connection = connect(path)
     # Roll the fresh database back to the version-3 shape the scanner has been writing.
+    connection.execute("ALTER TABLE violations DROP COLUMN first_flagged_ts")
     connection.execute("ALTER TABLE violations DROP COLUMN subject")
     connection.execute("UPDATE schema_version SET version = 3")
     connection.execute(
@@ -90,4 +91,6 @@ def test_version_3_violations_are_marked_as_pair_violations(tmp_path: Path) -> N
     connection.close()
 
     upgraded = connect(path)
-    assert upgraded.execute("SELECT subject FROM violations").fetchall() == [("link",)]
+    assert upgraded.execute("SELECT subject, first_flagged_ts FROM violations").fetchall() == [
+        ("link", None)
+    ]

@@ -1,15 +1,18 @@
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from pathlib import Path
 
+import duckdb
 import pytest
 
+from marlowe.desk.trades import TradeStatus
 from marlowe.links.pair_relation import PairRelation
-from marlowe.market_data import Venue
-from marlowe.money import Micros, MicroShares
+from marlowe.market_data import Market, Venue
+from marlowe.money import Micros, MicroShares, parse_dollars
 from marlowe.pipeline import CheckRun, StructuralLinks, check_new_scans, refresh_labeled_links
 from marlowe.store.db import connect
+from marlowe.store.desk import load_trades
 from marlowe.store.labeled_links import export_labeled_links
 from marlowe.store.labels import Label
 from marlowe.store.markets import upsert_markets
@@ -116,3 +119,75 @@ def test_hand_labeled_links_are_checked_and_rechecked_when_labels_change(
     assert connection.execute(
         "SELECT count(*) FROM links WHERE source = 'human' AND verified"
     ).fetchall() == [(0,)]
+
+
+def _labeled_pair(tmp_path: Path) -> tuple[duckdb.DuckDBPyConnection, list[Market], Path]:
+    connection = connect(tmp_path / "db.duckdb")
+    kalshi = make_market(id="kalshi:K", event_id="K", fee_rate=Fraction(0))
+    poly = make_market(
+        id="polymarket:P", venue=Venue.POLYMARKET, event_id="P", fee_rate=Fraction(0)
+    )
+    upsert_markets(connection, [kalshi, poly], SEEN)
+    export = tmp_path / "labeled_links.parquet"
+    label = Label(
+        kalshi.id,
+        poly.id,
+        kalshi.rules_hash,
+        poly.rules_hash,
+        PairRelation.A_IMPLIES_B,
+        "human",
+        SEEN,
+    )
+    export_labeled_links([label], export)
+    return connection, [kalshi, poly], export
+
+
+def _run_scan(
+    connection: duckdb.DuckDBPyConnection,
+    markets: list[Market],
+    export: Path,
+    snapshots_dir: Path,
+    at: datetime,
+    *,
+    poly_yes: str,
+    kalshi_no: str,
+) -> None:
+    kalshi, poly = markets
+    quotes = [_snapshot(kalshi, yes="0.50", no=kalshi_no), _snapshot(poly, yes=poly_yes, no="0.60")]
+    write_snapshots(quotes, snapshots_dir, at, source="kalshi")
+    check_new_scans(
+        connection,
+        snapshots_dir,
+        StructuralLinks().refresh(connection),
+        refresh_labeled_links(connection, export),
+        buffer=parse_dollars("0.01"),
+        min_size=MicroShares(0),
+    )
+
+
+def test_paper_desk_enters_one_scan_late_at_that_scans_prices(tmp_path: Path) -> None:
+    connection, markets, export = _labeled_pair(tmp_path)
+    snapshots = tmp_path / "snapshots"
+    # K implies P: buy P Yes and K No. Scan 1: 40c + 50c = 90c, 10c of edge.
+    _run_scan(connection, markets, export, snapshots, SEEN, poly_yes="0.40", kalshi_no="0.50")
+    assert load_trades(connection) == []  # detected, but nobody can trade before the next scan
+
+    # Scan 2: the gap has narrowed to 4c. The desk pays scan 2's prices, not scan 1's.
+    later = SEEN + timedelta(minutes=5)
+    _run_scan(connection, markets, export, snapshots, later, poly_yes="0.44", kalshi_no="0.52")
+    (trade,) = load_trades(connection)
+    assert trade.status is TradeStatus.OPEN
+    assert (trade.detection.detected_ts, trade.entry_ts) == (SEEN, later)
+    assert [leg.price for leg in trade.legs] == [520_000, 440_000]
+    assert trade.guaranteed_profit == 4_000_000  # 4c a share on 100 shares
+
+
+def test_paper_desk_records_a_gap_closed_by_the_next_scan_as_gone(tmp_path: Path) -> None:
+    connection, markets, export = _labeled_pair(tmp_path)
+    snapshots = tmp_path / "snapshots"
+    _run_scan(connection, markets, export, snapshots, SEEN, poly_yes="0.40", kalshi_no="0.50")
+    later = SEEN + timedelta(minutes=5)
+    _run_scan(connection, markets, export, snapshots, later, poly_yes="0.49", kalshi_no="0.52")
+    (trade,) = load_trades(connection)
+    assert trade.status is TradeStatus.GONE
+    assert trade.legs == ()
