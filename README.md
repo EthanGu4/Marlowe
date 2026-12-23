@@ -30,8 +30,11 @@ uv run marlowe scan --once   # a single scan
 
 After each scan, `marlowe scan` also finds structural links (threshold ladders and mutually
 exclusive events), verifies them against the markets' written terms, and records every linked
-pair priced under $1 in the `violations` table. To run those checks on their own, and backfill
-any scans not yet checked, stop the scanner and run:
+pair priced under $1 in the `violations` table. Exclusive events of three or more markets are
+also checked as a whole (`link_groups`): a linear program finds the cheapest bundle of the
+group's asks that pays $1 whatever happens, which catches mispricings no single pair shows.
+Group violations go in the same table with `subject = 'group'`. To run those checks on their
+own, and backfill any scans not yet checked, stop the scanner and run:
 
 ```
 uv run marlowe check
