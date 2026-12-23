@@ -50,9 +50,12 @@ def describe_pair(position: int, total: int, pair: CandidatePair, a: Market, b: 
     )
 
 
-def _answer(ask: Callable[[str], str]) -> str:
-    answer = ask(PROMPT).strip().lower()
-    while answer not in KEYS and answer != QUIT:
+def read_answer(
+    ask: Callable[[str], str], prompt: str = PROMPT, *, allow_blank: bool = False
+) -> str:
+    """Ask until the reply is a relation key or q (or blank, when ``allow_blank``)."""
+    answer = ask(prompt).strip().lower()
+    while answer not in KEYS and answer != QUIT and not (allow_blank and answer == ""):
         answer = ask("Press 1-5, u or q:").strip().lower()
     return answer
 
@@ -74,7 +77,7 @@ def run_labeling(
             show(f"Skipping {pair.market_a} / {pair.market_b}: no longer in the markets export")
             continue
         show(describe_pair(position, len(queue), pair, a, b))
-        answer = _answer(ask)
+        answer = read_answer(ask)
         if answer == QUIT:
             break
         save(
