@@ -81,6 +81,12 @@ class Settings(BaseSettings):
     llm_cache_write_dollars_per_mtok: Decimal = Decimal("5")
     llm_cache_read_dollars_per_mtok: Decimal = Decimal("0.20")
     llm_batch_price_factor: Decimal = Decimal("0.5")
+    # The free local link finder: a zero-shot NLI cross-encoder run on the CPU. A relation
+    # needs its entailment (or contradiction) probability at or above the threshold.
+    nli_model: str = "cross-encoder/nli-roberta-base"
+    nli_batch_size: int = Field(default=16, gt=0)
+    nli_threshold: float = Field(default=0.5, gt=0, le=1)
+
     # Confidence thresholds at which `marlowe report` scores the finder.
     report_thresholds: list[float] = [0.5, 0.7, 0.9]
     # Read from ANTHROPIC_API_KEY (environment or .env). Unset: use an `ant auth login` profile.
