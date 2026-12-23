@@ -52,6 +52,22 @@ CREATE TABLE IF NOT EXISTS links (
     updated_ts    TIMESTAMP NOT NULL
 );
 
+-- Three or more markets tied by one rule (see links/groups.py). outcomes lists every way the
+-- group can resolve: outcomes[s][j] is true when market_ids[j] is Yes in outcome s.
+CREATE TABLE IF NOT EXISTS link_groups (
+    id            VARCHAR PRIMARY KEY,
+    venue         VARCHAR NOT NULL,
+    event_id      VARCHAR NOT NULL,
+    kind          VARCHAR NOT NULL,   -- exclusive
+    market_ids    VARCHAR[] NOT NULL,
+    rules_hashes  VARCHAR[] NOT NULL, -- rules versions the evidence was judged against
+    outcomes      BOOLEAN[][] NOT NULL,
+    evidence      VARCHAR NOT NULL,
+    verified      BOOLEAN NOT NULL,
+    first_seen_ts TIMESTAMP NOT NULL,
+    updated_ts    TIMESTAMP NOT NULL
+);
+
 -- One episode of a linked pair priced below $1: it starts the first scan the pair is
 -- violated and continues while every following scan still shows it. Edges are micro-dollars;
 -- per-share edges are per share of the bundle, sizes are micro-shares.
