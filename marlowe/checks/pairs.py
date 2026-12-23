@@ -19,7 +19,7 @@ from enum import StrEnum
 from marlowe.checks.fees import taker_fee
 from marlowe.links.link import Link, Relation
 from marlowe.market_data import Market, PriceLevel, Snapshot
-from marlowe.money import ONE_DOLLAR, SCALE, Micros, MicroShares
+from marlowe.money import ONE_DOLLAR, SCALE, Micros, MicroShares, cost_of_shares
 
 
 class Outcome(StrEnum):
@@ -81,18 +81,13 @@ def _ask(snapshot: Snapshot, outcome: Outcome) -> PriceLevel | None:
     return snapshot.yes_ask if outcome is Outcome.YES else snapshot.no_ask
 
 
-def _cost(price: Micros, size: MicroShares) -> Micros:
-    """Price times size in micro-dollars, rounded up when it falls between two micros."""
-    return Micros(-(-price * size // SCALE))
-
-
 def _leg(market: Market, outcome: Outcome, ask: PriceLevel, size: MicroShares) -> Leg:
     return Leg(
         market_id=market.id,
         outcome=outcome,
         price=ask.price,
         available=ask.size,
-        cost=_cost(ask.price, size),
+        cost=cost_of_shares(ask.price, size),
         fee=taker_fee(market, ask.price, size),
     )
 
