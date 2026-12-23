@@ -15,6 +15,7 @@ from marlowe.clock import utc_now
 from marlowe.config import Settings, get_settings
 from marlowe.evaluate.finder import confusion, score_finder
 from marlowe.evaluate.report import finder_report
+from marlowe.labeling.relabel import matching_labels, run_relabeling
 from marlowe.labeling.sample import label_queue
 from marlowe.labeling.session import run_labeling
 from marlowe.links.candidates import CandidateFilter, find_candidates
@@ -102,6 +103,38 @@ def label() -> None:
     finally:
         research.close()
     typer.echo(f"Saved {saved} labels ({len(labeled) + saved} in total).")
+
+
+@app.command()
+def relabel(
+    text: str = typer.Argument(..., help="Words from either market's event, question or outcome."),
+) -> None:
+    """Correct hand labels: show each labeled pair mentioning TEXT and answer it again.
+
+    Enter keeps the earlier answer; a new key replaces it, noting what it replaced.
+    """
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    markets = {m.id: m for m in read_market_export(settings.markets_export_path, active_only=False)}
+    research = connect_research(settings.research_database_path)
+    try:
+        found = matching_labels(load_labels(research), markets, text)
+        if not found:
+            typer.echo(f"No labeled pair mentions {text!r}.")
+            return
+        changed = run_relabeling(
+            found,
+            markets,
+            ask=lambda prompt: typer.prompt(
+                prompt, prompt_suffix=" ", default="", show_default=False
+            ),
+            show=typer.echo,
+            save=lambda new_label: save_label(research, new_label),
+            now=utc_now,
+        )
+    finally:
+        research.close()
+    typer.echo(f"Changed {changed} of {len(found)} labels shown.")
 
 
 def _llm_plan(settings: Settings) -> LlmPlan:
