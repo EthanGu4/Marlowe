@@ -22,12 +22,14 @@ from marlowe.checks.group_violations import CheckableGroups, find_group_violatio
 from marlowe.checks.violations import CheckableLinks, find_violations
 from marlowe.clock import utc_now
 from marlowe.links.groups import LinkGroup, find_exclusive_groups
-from marlowe.links.link import Link
+from marlowe.links.labeled import links_fingerprint, links_from_labels
+from marlowe.links.link import Link, LinkSource
 from marlowe.links.structural import find_structural_links
 from marlowe.market_data import Market
 from marlowe.money import Micros, MicroShares
 from marlowe.store.groups import save_groups
-from marlowe.store.links import save_links
+from marlowe.store.labeled_links import read_labeled_links
+from marlowe.store.links import retire_links, save_links
 from marlowe.store.markets import load_markets
 from marlowe.store.parquet import list_scans, read_snapshot_frame
 from marlowe.store.violations import (
@@ -35,6 +37,7 @@ from marlowe.store.violations import (
     Ledger,
     checked_scan_times,
     record_scan_violations,
+    restart_ledger_if_changed,
 )
 
 logger = logging.getLogger(__name__)
@@ -104,6 +107,19 @@ class StructuralLinks:
         return StructuralFindings(links, groups)
 
 
+def refresh_labeled_links(connection: duckdb.DuckDBPyConnection, export_path: Path) -> list[Link]:
+    """The hand-labeled links from the research export, saved to the links table.
+
+    Links a person has since taken back are marked unverified there.
+    """
+    links = links_from_labels(read_labeled_links(export_path))
+    save_links(connection, links, utc_now())
+    retired = retire_links(connection, LinkSource.HUMAN, (link.id for link in links))
+    if retired:
+        logger.info("Hand-labeled links: %d no longer claimed, marked unverified", retired)
+    return links
+
+
 Finder = Callable[[pl.DataFrame], Sequence[CheckedBundle]]
 
 
@@ -144,24 +160,30 @@ def check_new_scans(
     connection: duckdb.DuckDBPyConnection,
     snapshots_dir: Path,
     findings: StructuralFindings,
+    labeled_links: Sequence[Link] = (),
     *,
     buffer: Micros,
     min_size: MicroShares,
 ) -> dict[Ledger, CheckRun]:
-    """Run the pair and group checks on every scan on disk that each has not checked yet.
+    """Run the pair, group and hand-labeled checks on every scan each has not checked yet.
 
     Uses current markets, links and groups for old scans too, so backfilled history is judged
-    with today's rules; anything whose rules changed is dropped rather than misapplied.
+    with today's rules; anything whose rules changed is dropped rather than misapplied. When
+    the hand labels change, their ledger starts over and re-checks every scan.
     """
+    if restart_ledger_if_changed(connection, Ledger.LABELED, links_fingerprint(labeled_links)):
+        logger.info("Hand-labeled links changed: re-checking every scan against them")
     scans = list_scans(snapshots_dir)
     if all(scans.keys() <= checked_scan_times(connection, ledger) for ledger in Ledger):
         return {ledger: CheckRun(0, 0, 0) for ledger in Ledger}
     markets = {market.id: market for market in load_markets(connection, active_only=False)}
     pairs = CheckableLinks.build(findings.links, markets)
     groups = CheckableGroups.build(findings.groups, markets)
+    labeled = CheckableLinks.build(labeled_links, markets)
     finders: dict[Ledger, tuple[Finder, int]] = {
         Ledger.PAIRS: (lambda frame: find_violations(pairs, frame), len(pairs.links)),
         Ledger.GROUPS: (lambda frame: find_group_violations(groups, frame), len(groups.groups)),
+        Ledger.LABELED: (lambda frame: find_violations(labeled, frame), len(labeled.links)),
     }
     runs = {
         ledger: _check_ledger(

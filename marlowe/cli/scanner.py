@@ -15,7 +15,7 @@ from marlowe.ingest.polymarket import PolymarketSource
 from marlowe.ingest.snapshot import run_scan, scan_forever
 from marlowe.ingest.source import MarketSource
 from marlowe.money import parse_dollars, parse_shares
-from marlowe.pipeline import StructuralLinks, check_new_scans
+from marlowe.pipeline import StructuralLinks, check_new_scans, refresh_labeled_links
 from marlowe.store.db import connect
 from marlowe.store.markets import export_markets
 
@@ -42,6 +42,7 @@ def _run_checks(
         connection,
         settings.snapshots_dir,
         links.refresh(connection),
+        refresh_labeled_links(connection, settings.labeled_links_path),
         buffer=parse_dollars(str(settings.flag_buffer_dollars)),
         min_size=parse_shares(str(settings.flag_min_shares)),
     )
