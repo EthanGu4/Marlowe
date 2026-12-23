@@ -65,13 +65,13 @@ async def scan_forever(
     snapshots_dir: Path,
     *,
     interval_seconds: float,
-    after_scan: Callable[[], None] | None = None,
+    after_scan: Callable[[], Awaitable[None]] | None = None,
     max_scans: int | None = None,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> None:
     """Scan every ``interval_seconds`` until stopped (or ``max_scans`` scans, for tests).
 
-    ``after_scan`` runs once each scan is stored (the link refresh and price checks).
+    ``after_scan`` runs once each scan is stored (results, the link refresh and price checks).
 
     An unexpected error ends only that scan: it is logged with its traceback and the next
     scan runs on schedule, so one bad response cannot stop collection overnight. The cadence
@@ -83,7 +83,7 @@ async def scan_forever(
         try:
             await run_scan(sources, connection, snapshots_dir)
             if after_scan is not None:
-                after_scan()
+                await after_scan()
         except Exception:
             logger.exception("Scan failed; retrying at the next interval")
         scans += 1

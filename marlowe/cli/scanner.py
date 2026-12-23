@@ -8,16 +8,19 @@ import duckdb
 import typer
 
 from marlowe.cli import app, configure_logging
+from marlowe.clock import utc_now
 from marlowe.config import Settings, get_settings
 from marlowe.ingest.http_client import JsonClient
 from marlowe.ingest.kalshi import KalshiSource
 from marlowe.ingest.polymarket import PolymarketSource
+from marlowe.ingest.results import fetch_results
 from marlowe.ingest.snapshot import run_scan, scan_forever
 from marlowe.ingest.source import MarketSource
 from marlowe.money import parse_dollars, parse_shares
 from marlowe.pipeline import StructuralLinks, check_new_scans, refresh_labeled_links
 from marlowe.store.db import connect
-from marlowe.store.markets import export_markets
+from marlowe.store.desk import markets_awaiting_results
+from marlowe.store.markets import export_markets, record_results
 from marlowe.store.reports import ReportPaths, export_reports
 
 logger = logging.getLogger("marlowe")
@@ -50,6 +53,18 @@ def _run_checks(
     export_reports(connection, ReportPaths.under(settings.reports_dir))
 
 
+async def _record_results(
+    connection: duckdb.DuckDBPyConnection, *, kalshi: JsonClient, gamma: JsonClient
+) -> None:
+    """Ask the venues how the closed markets the paper desk holds resolved."""
+    waiting = markets_awaiting_results(connection, utc_now())
+    if not waiting:
+        return
+    results = await fetch_results(waiting, kalshi=kalshi, gamma=gamma)
+    record_results(connection, results)
+    logger.info("Results: %d of %d closed desk markets resolved", len(results), len(waiting))
+
+
 async def _scan_forever(settings: Settings, once: bool) -> None:
     connection = connect(settings.database_path)
     async with AsyncExitStack() as stack:
@@ -77,12 +92,13 @@ async def _scan_forever(settings: Settings, once: bool) -> None:
         ]
         links = StructuralLinks()
 
-        def after_scan() -> None:
+        async def after_scan() -> None:
+            await _record_results(connection, kalshi=kalshi_client, gamma=gamma)
             _run_checks(connection, settings, links)
 
         if once:
             await run_scan(sources, connection, settings.snapshots_dir)
-            after_scan()
+            await after_scan()
         else:
             await scan_forever(
                 sources,

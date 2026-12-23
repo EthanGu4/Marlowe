@@ -104,7 +104,7 @@ async def test_loop_survives_a_failing_after_scan_step(tmp_path: Path) -> None:
 
     calls: list[int] = []
 
-    def failing_checks() -> None:
+    async def failing_checks() -> None:
         calls.append(1)
         raise RuntimeError("check crashed")
 
