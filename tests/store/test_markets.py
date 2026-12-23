@@ -9,7 +9,13 @@ import pytest
 
 from marlowe.clock import utc_now
 from marlowe.market_data import Market, Strike, StrikeType, Venue
-from marlowe.store.markets import export_markets, load_markets, read_market_export, upsert_markets
+from marlowe.store.markets import (
+    export_markets,
+    load_markets,
+    read_market_export,
+    record_results,
+    upsert_markets,
+)
 from tests.factories import make_market, make_rung
 
 SEEN = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
@@ -108,3 +114,11 @@ def test_market_export_replaces_the_previous_file(
 def test_reading_a_missing_export_explains_where_it_comes_from(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="marlowe scan"):
         read_market_export(tmp_path / "markets.parquet", active_only=True)
+
+
+def test_a_stored_result_survives_later_scans(connection: duckdb.DuckDBPyConnection) -> None:
+    upsert_markets(connection, [make_market()], utc_now())
+    assert record_results(connection, {"kalshi:M": "yes"}) == 1
+    upsert_markets(connection, [make_market()], utc_now())  # the open-market scan carries no result
+    [market] = load_markets(connection, active_only=False)
+    assert market.result == "yes"

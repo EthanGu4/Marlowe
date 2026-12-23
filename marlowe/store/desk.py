@@ -157,3 +157,21 @@ def untraded_detections(connection: duckdb.DuckDBPyConnection) -> list[Detection
         """
     ).fetchall()
     return [Detection(Ledger(row[0]), row[1], from_storage(row[2])) for row in rows]
+
+
+def markets_awaiting_results(connection: duckdb.DuckDBPyConnection, now: datetime) -> list[str]:
+    """Markets in open paper trades that have closed but have no result stored yet."""
+    held = sorted(
+        {leg.market_id for trade in load_trades(connection, TradeStatus.OPEN) for leg in trade.legs}
+    )
+    if not held:
+        return []
+    rows = connection.execute(
+        """
+        SELECT id FROM markets
+        WHERE id IN (SELECT unnest(?)) AND result IS NULL AND close_ts <= ?
+        ORDER BY id
+        """,
+        [held, to_storage(now)],
+    ).fetchall()
+    return [row[0] for row in rows]

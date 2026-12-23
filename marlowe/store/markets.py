@@ -6,7 +6,7 @@ markets (embedding, candidate search, labeling) read the export instead, so they
 stop the scanner.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from decimal import Decimal
 from fractions import Fraction
@@ -104,7 +104,9 @@ def upsert_markets(
                 category = excluded.category,
                 close_ts = excluded.close_ts,
                 status = excluded.status,
-                result = excluded.result,
+                -- A result never goes away: the open-market scan carries none for markets
+                -- it still lists, and results arrive from marlowe.ingest.results.
+                result = coalesce(excluded.result, markets.result),
                 fee_rate = excluded.fee_rate,
                 updated_ts = excluded.updated_ts,
                 outcome_label = excluded.outcome_label,
@@ -179,3 +181,12 @@ def read_market_export(path: Path, *, active_only: bool) -> list[Market]:
         return load_markets(connection, active_only=active_only)
     finally:
         connection.close()
+
+
+def record_results(connection: duckdb.DuckDBPyConnection, results: Mapping[str, str]) -> int:
+    """Store how markets resolved ('yes' or 'no'); returns how many rows changed."""
+    rows = [(result, market_id) for market_id, result in sorted(results.items())]
+    if not rows:
+        return 0
+    connection.executemany("UPDATE markets SET result = ? WHERE id = ?", rows)
+    return len(rows)
