@@ -127,6 +127,11 @@ class Settings(BaseSettings):
         return self.data_dir / "research.duckdb"
 
     @property
+    def reports_dir(self) -> Path:
+        """Parquet exports of violations and paper trades, for the dashboard."""
+        return self.data_dir / "reports"
+
+    @property
     def snapshots_dir(self) -> Path:
         """Root of the date-partitioned Parquet snapshot files."""
         return self.data_dir / "snapshots"

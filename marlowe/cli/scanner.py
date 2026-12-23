@@ -18,6 +18,7 @@ from marlowe.money import parse_dollars, parse_shares
 from marlowe.pipeline import StructuralLinks, check_new_scans, refresh_labeled_links
 from marlowe.store.db import connect
 from marlowe.store.markets import export_markets
+from marlowe.store.reports import ReportPaths, export_reports
 
 logger = logging.getLogger("marlowe")
 
@@ -46,6 +47,7 @@ def _run_checks(
         buffer=parse_dollars(str(settings.flag_buffer_dollars)),
         min_size=parse_shares(str(settings.flag_min_shares)),
     )
+    export_reports(connection, ReportPaths.under(settings.reports_dir))
 
 
 async def _scan_forever(settings: Settings, once: bool) -> None:
