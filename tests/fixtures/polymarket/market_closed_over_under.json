@@ -1,0 +1,12 @@
+[
+  {
+    "id": "7992854",
+    "conditionId": "0x01f7a9ed10760922f8e72f3f4664882eb5000000000000000000000000000000",
+    "question": "Ohio Bobcats vs. Robert Morris Colonials: O/U 155.5",
+    "closed": true,
+    "outcomes": "[\"Over\", \"Under\"]",
+    "outcomePrices": "[\"1\", \"0\"]",
+    "umaResolutionStatus": null,
+    "endDate": "2026-12-23T19:00:00Z"
+  }
+]
