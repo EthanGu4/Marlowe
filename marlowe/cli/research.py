@@ -8,6 +8,7 @@ import logging
 from datetime import timedelta
 from fractions import Fraction
 
+import duckdb
 import typer
 
 from marlowe.cli import app, configure_logging
@@ -27,6 +28,7 @@ from marlowe.links.llm_prompt import PROMPT_VERSION
 from marlowe.money import format_dollars, parse_dollars
 from marlowe.store.candidates import load_candidates, replace_candidates
 from marlowe.store.db import connect_research
+from marlowe.store.labeled_links import export_labeled_links
 from marlowe.store.labels import load_labels, save_label
 from marlowe.store.llm import committed_spend, load_judgements
 from marlowe.store.markets import read_market_export
@@ -68,6 +70,14 @@ def candidates() -> None:
     )
 
 
+def _export_link_labels(research: duckdb.DuckDBPyConnection, settings: Settings) -> None:
+    """Hand the current link labels to the scanner, whose checks price them next cycle."""
+    labels = load_labels(research)
+    if export_labeled_links(labels, settings.labeled_links_path):
+        links = sum(label.relation.is_link for label in labels)
+        typer.echo(f"Exported {links} linked pairs for the scanner's price checks.")
+
+
 @app.command()
 def label() -> None:
     """Hand-label candidate pairs in the terminal: the answer key for the link finder.
@@ -90,6 +100,7 @@ def label() -> None:
         )
         if not queue:
             typer.echo(f"Nothing to label: {len(labeled)} labels already, or no candidates yet.")
+            _export_link_labels(research, settings)
             return
         saved = run_labeling(
             queue,
@@ -101,6 +112,7 @@ def label() -> None:
             save=lambda new_label: save_label(research, new_label),
             now=utc_now,
         )
+        _export_link_labels(research, settings)
     finally:
         research.close()
     typer.echo(f"Saved {saved} labels ({len(labeled) + saved} in total).")
@@ -133,6 +145,7 @@ def relabel(
             save=lambda new_label: save_label(research, new_label),
             now=utc_now,
         )
+        _export_link_labels(research, settings)
     finally:
         research.close()
     typer.echo(f"Changed {changed} of {len(found)} labels shown.")
