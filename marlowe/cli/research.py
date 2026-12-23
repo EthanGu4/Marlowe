@@ -30,6 +30,7 @@ from marlowe.store.db import connect_research
 from marlowe.store.labels import load_labels, save_label
 from marlowe.store.llm import committed_spend, load_judgements
 from marlowe.store.markets import read_market_export
+from marlowe.store.model_judgements import load_model_judgements
 
 logger = logging.getLogger("marlowe")
 
@@ -188,25 +189,30 @@ def llm_label(
 
 
 @app.command()
-def report() -> None:
-    """Print the link finder's precision and recall against the hand labels."""
+def report(
+    finder: str = typer.Option("llm", "--finder", help="Which finder to score: llm or nli."),
+) -> None:
+    """Print a link finder's precision and recall against the hand labels."""
+    if finder not in ("llm", "nli"):
+        raise typer.BadParameter("--finder must be llm or nli")
     settings = get_settings()
     configure_logging(settings.log_level)
     research = connect_research(settings.research_database_path)
     try:
         labels = load_labels(research)
-        judgements = load_judgements(research, settings.llm_model, PROMPT_VERSION)
+        if finder == "nli":
+            model, version = settings.nli_model, "zero-shot"
+            judgements = load_model_judgements(research, model)
+        else:
+            model, version = settings.llm_model, PROMPT_VERSION
+            judgements = load_judgements(research, model, version)
         spent = committed_spend(research)
     finally:
         research.close()
     scores = [score_finder(labels, judgements, t) for t in settings.report_thresholds]
     typer.echo(
-        finder_report(
-            scores,
-            confusion(labels, judgements),
-            model=settings.llm_model,
-            prompt_version=PROMPT_VERSION,
-        )
+        finder_report(scores, confusion(labels, judgements), model=model, prompt_version=version)
     )
-    budget = format_dollars(parse_dollars(str(settings.llm_budget_dollars)))
-    typer.echo(f"\nLLM spend so far: {format_dollars(spent)} of {budget}")
+    if finder == "llm":
+        budget = format_dollars(parse_dollars(str(settings.llm_budget_dollars)))
+        typer.echo(f"\nLLM spend so far: {format_dollars(spent)} of {budget}")
