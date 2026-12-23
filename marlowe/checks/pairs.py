@@ -52,6 +52,10 @@ class PairCheck:
     net_edge: Micros  # guaranteed payout - cost - fees, for the whole bundle
 
     @property
+    def subject_id(self) -> str:
+        return self.link_id
+
+    @property
     def total_cost(self) -> Micros:
         return Micros(sum(leg.cost for leg in self.legs))
 

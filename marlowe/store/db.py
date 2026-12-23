@@ -44,8 +44,8 @@ MIGRATIONS: dict[int, list[str]] = {
     ],
     # 2 -> 3: the underlying of ladder markets, so rungs of different players never mix.
     2: ["ALTER TABLE markets ADD COLUMN IF NOT EXISTS underlying VARCHAR DEFAULT ''"],
-    # 3 -> 4: link groups. The new table is created by schema.sql, so nothing to alter.
-    3: [],
+    # 3 -> 4: link groups. Their tables come from schema.sql; violations learn their subject.
+    3: ["ALTER TABLE violations ADD COLUMN IF NOT EXISTS subject VARCHAR DEFAULT 'link'"],
 }
 
 MARKET_SCHEMA = Schema("schema.sql", SCHEMA_VERSION, MIGRATIONS)

@@ -75,3 +75,19 @@ def test_reopening_the_research_database_keeps_its_version(tmp_path: Path) -> No
     research = connect_research(path)
     [(count,)] = research.execute("SELECT count(*) FROM schema_version").fetchall()
     assert count == 1
+
+
+def test_version_3_violations_are_marked_as_pair_violations(tmp_path: Path) -> None:
+    path = tmp_path / "v3.duckdb"
+    connection = connect(path)
+    # Roll the fresh database back to the version-3 shape the scanner has been writing.
+    connection.execute("ALTER TABLE violations DROP COLUMN subject")
+    connection.execute("UPDATE schema_version SET version = 3")
+    connection.execute(
+        "INSERT INTO violations VALUES "
+        "('L@1', 'L', '2026-12-22', '2026-12-22', 1, 5000, -100, -1, 10, 0)"
+    )
+    connection.close()
+
+    upgraded = connect(path)
+    assert upgraded.execute("SELECT subject FROM violations").fetchall() == [("link",)]

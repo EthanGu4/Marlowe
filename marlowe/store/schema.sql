@@ -68,12 +68,12 @@ CREATE TABLE IF NOT EXISTS link_groups (
     updated_ts    TIMESTAMP NOT NULL
 );
 
--- One episode of a linked pair priced below $1: it starts the first scan the pair is
+-- One episode of a linked pair or group priced below $1: it starts the first scan it is
 -- violated and continues while every following scan still shows it. Edges are micro-dollars;
--- per-share edges are per share of the bundle, sizes are micro-shares.
+-- per-share edges are per $1 of guaranteed payout, sizes are micro-shares.
 CREATE TABLE IF NOT EXISTS violations (
-    id                       VARCHAR PRIMARY KEY,   -- link id + first seen time
-    link_id                  VARCHAR NOT NULL,
+    id                       VARCHAR PRIMARY KEY,   -- link or group id + first seen time
+    link_id                  VARCHAR NOT NULL,      -- a link id, or a group id (see subject)
     first_seen_ts            TIMESTAMP NOT NULL,
     last_seen_ts             TIMESTAMP NOT NULL,
     scans_seen               INTEGER NOT NULL,
@@ -81,13 +81,24 @@ CREATE TABLE IF NOT EXISTS violations (
     max_net_edge_per_share   BIGINT NOT NULL,      -- after fees, at the bundle size
     max_net_edge             BIGINT NOT NULL,      -- whole bundle, after fees
     max_size                 BIGINT NOT NULL,
-    flagged_scans            INTEGER NOT NULL      -- scans above the buffer at minimum size
+    flagged_scans            INTEGER NOT NULL,     -- scans above the buffer at minimum size
+    -- added in schema version 4
+    subject                  VARCHAR NOT NULL DEFAULT 'link'  -- link | group
 );
 
--- Scans the checker has processed, so a rerun only checks new ones (and backfills history).
+-- Scans each checker has processed, so a rerun only checks new ones (and backfills history).
+-- The pair and group checks keep separate lists: a checker added later still backfills.
 CREATE TABLE IF NOT EXISTS checked_scans (
     scan_ts         TIMESTAMP PRIMARY KEY,
     links_checked   INTEGER NOT NULL,
+    violations      INTEGER NOT NULL,
+    flagged         INTEGER NOT NULL,
+    checked_ts      TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS checked_group_scans (
+    scan_ts         TIMESTAMP PRIMARY KEY,
+    groups_checked  INTEGER NOT NULL,
     violations      INTEGER NOT NULL,
     flagged         INTEGER NOT NULL,
     checked_ts      TIMESTAMP NOT NULL

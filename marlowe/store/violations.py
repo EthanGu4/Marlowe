@@ -1,39 +1,71 @@
-"""The violations and checked_scans tables: episodes of mispricing across scans.
+"""The violations table and the checked-scan ledgers: episodes of mispricing across scans.
 
-An episode continues only if the pair was also violated in the scan just before this one.
-A missed scan (the machine was asleep) therefore ends an episode: Marlowe cannot know the
+An episode continues only if the pair or group was also violated in the scan just before this
+one. A missed scan (the machine was asleep) therefore ends an episode: Marlowe cannot know the
 mispricing lasted through a gap it never saw.
+
+The pair check and the group check each keep a ledger of the scans they have processed, so
+either can be rerun, or added later, and still backfill every scan on disk.
 """
 
 from collections.abc import Sequence
 from datetime import datetime
+from enum import StrEnum
+from typing import Protocol
 
 import duckdb
 import polars as pl
 
-from marlowe.checks.pairs import PairCheck
 from marlowe.clock import from_storage, to_storage
 from marlowe.money import Micros, MicroShares
+
+
+class Ledger(StrEnum):
+    """Which checker a scan was processed by; the value is what its violations are about."""
+
+    PAIRS = "link"
+    GROUPS = "group"
+
+    @property
+    def table(self) -> str:
+        return "checked_scans" if self is Ledger.PAIRS else "checked_group_scans"
+
+
+class CheckedBundle(Protocol):
+    """What a pair or group check reports about one bundle in one scan."""
+
+    @property
+    def subject_id(self) -> str: ...
+    @property
+    def gross_edge_per_share(self) -> Micros: ...
+    @property
+    def net_edge_per_share(self) -> Micros: ...
+    @property
+    def net_edge(self) -> Micros: ...
+    @property
+    def size(self) -> MicroShares: ...
+    def is_flagged(self, buffer: Micros, min_size: MicroShares) -> bool: ...
 
 
 def record_scan_violations(
     connection: duckdb.DuckDBPyConnection,
     *,
+    ledger: Ledger,
     scan_ts: datetime,
     previous_scan_ts: datetime | None,
-    checks: Sequence[PairCheck],
-    links_checked: int,
+    checks: Sequence[CheckedBundle],
+    subjects_checked: int,
     buffer: Micros,
     min_size: MicroShares,
 ) -> int:
     """Extend or open an episode for each violation in one scan; return how many were flagged.
 
-    Runs in one transaction with the checked_scans row, so a crash never half-records a scan.
+    Runs in one transaction with the ledger row, so a crash never half-records a scan.
     """
     flags = [check.is_flagged(buffer, min_size) for check in checks]
     frame = pl.DataFrame(
         {
-            "link_id": [check.link_id for check in checks],
+            "link_id": [check.subject_id for check in checks],
             "gross": [check.gross_edge_per_share for check in checks],
             "net_per_share": [check.net_edge_per_share for check in checks],
             "net": [check.net_edge for check in checks],
@@ -67,24 +99,27 @@ def record_scan_violations(
                     flagged_scans = flagged_scans + s.flagged
                 FROM scan_violations s
                 WHERE violations.link_id = s.link_id AND violations.last_seen_ts = ?
+                    AND violations.subject = ?
                 """,
-                [now, previous],
+                [now, previous, str(ledger)],
             )
         connection.execute(
             """
             INSERT INTO violations
             SELECT s.link_id || '@' || strftime(?, '%Y%m%dT%H%M%S'), s.link_id, ?, ?, 1,
-                   s.gross, s.net_per_share, s.net, s.size, s.flagged
+                   s.gross, s.net_per_share, s.net, s.size, s.flagged, ?
             FROM scan_violations s
             WHERE NOT EXISTS (
-                SELECT 1 FROM violations v WHERE v.link_id = s.link_id AND v.last_seen_ts = ?
+                SELECT 1 FROM violations v
+                WHERE v.link_id = s.link_id AND v.last_seen_ts = ? AND v.subject = ?
             )
             """,
-            [now, now, now, now],
+            [now, now, now, str(ledger), now, str(ledger)],
         )
         connection.execute(
-            "INSERT INTO checked_scans VALUES (?, ?, ?, ?, current_timestamp AT TIME ZONE 'UTC')",
-            [now, links_checked, len(checks), sum(flags)],
+            f"INSERT INTO {ledger.table} "  # table name from the enum, never from input
+            "VALUES (?, ?, ?, ?, current_timestamp AT TIME ZONE 'UTC')",
+            [now, subjects_checked, len(checks), sum(flags)],
         )
         connection.execute("COMMIT")
     except Exception:
@@ -95,7 +130,7 @@ def record_scan_violations(
     return sum(flags)
 
 
-def checked_scan_times(connection: duckdb.DuckDBPyConnection) -> set[datetime]:
-    """Scans the checker has already processed."""
-    rows = connection.execute("SELECT scan_ts FROM checked_scans").fetchall()
+def checked_scan_times(connection: duckdb.DuckDBPyConnection, ledger: Ledger) -> set[datetime]:
+    """Scans this checker has already processed."""
+    rows = connection.execute(f"SELECT scan_ts FROM {ledger.table}").fetchall()
     return {from_storage(row[0]) for row in rows}
