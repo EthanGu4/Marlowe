@@ -73,3 +73,16 @@ CREATE TABLE IF NOT EXISTS llm_judgements (
     cost_micros        BIGINT,
     received_ts        TIMESTAMP
 );
+
+-- Judgements from local models (the free NLI baseline): no batches, cost or quotes.
+CREATE TABLE IF NOT EXISTS model_judgements (
+    market_a     VARCHAR NOT NULL,
+    market_b     VARCHAR NOT NULL,
+    rules_hash_a VARCHAR NOT NULL,
+    rules_hash_b VARCHAR NOT NULL,
+    model        VARCHAR NOT NULL,
+    relation     VARCHAR NOT NULL,
+    confidence   DOUBLE NOT NULL,
+    judged_ts    TIMESTAMP NOT NULL,
+    PRIMARY KEY (market_a, market_b, rules_hash_a, rules_hash_b, model)
+);

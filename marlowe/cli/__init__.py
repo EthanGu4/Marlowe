@@ -33,6 +33,6 @@ def configure_logging(level: str) -> None:
 
 
 # Imported for their side effect: each module registers its commands on ``app``.
-from marlowe.cli import research, scanner  # noqa: E402
+from marlowe.cli import local_model, research, scanner  # noqa: E402
 
-__all__ = ["app", "configure_logging", "research", "scanner"]
+__all__ = ["app", "configure_logging", "local_model", "research", "scanner"]

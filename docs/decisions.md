@@ -225,3 +225,34 @@ the 1c buffer, so none was flagged:
   episodes. A group violation whose best bundle has two legs
 repeats a pair violation; one of the 13 in the last scan did.
 
+## 2026-12-24: The hand labels, and a free NLI baseline
+
+**The labels.** 200 cross-venue pairs (Kalshi A, Polymarket B), drawn at random from the top
+1,000 of the candidate queue: 92 equivalent, 37 B implies A, 8 A implies B, 21 excludes, 41 no
+link, 1 unsure. The pool is the most similar cross-venue pairs, so a few big families dominate:
+the 200 come from only 57 Kalshi events, and the Vox ministries and Jeffries vote counts are a
+quarter of them. Pairs from one event are correlated, so the report's intervals, which assume
+independent pairs, are too narrow; a future sample should cap pairs per event.
+
+A consistency check by title flagged 10 labels to re-read (`marlowe relabel`): six clear slips
+(different people or chambers marked equivalent, two number ranges) and four that depend on
+the rules (cricket "Draw/Tie" against "Draw", "out" against "announced out"). Any correction
+is the labeler's own call, made against the full rules; corrected labels note what they
+replaced.
+
+**The NLI baseline.** `cross-encoder/nli-roberta-base`, zero-shot, reading each market's
+question and rules (cut to the model's 512 tokens) in both directions: entailment both ways is
+equivalent, one way an implication, contradiction either way excludes. RoBERTa rather than
+DeBERTa-v3 because DeBERTa's tokenizer needs `sentencepiece`, a new dependency, for a
+baseline. On the 199 usable labels, before the corrections above, at entailment >= 0.5:
+
+| | |
+|---|---|
+| precision | 27.6% (16/58, 95% CI 18% to 40%) |
+| recall | 10.2% (16/157, 95% CI 6% to 16%) |
+
+It almost never sees equivalence (0 of 91), and it reads many one-way implications as
+contradictions (22 of 37 "B implies A" became "excludes"): the rules of two venues' versions
+of one question read alike but share no premise and hypothesis structure. Zero-shot NLI is not
+a usable link finder here; it is the floor a fine-tuned model or the LLM has to beat.
+
