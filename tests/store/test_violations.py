@@ -4,7 +4,7 @@ import duckdb
 
 from marlowe.checks.pairs import Leg, Outcome, PairCheck
 from marlowe.money import Micros, MicroShares
-from marlowe.store.violations import checked_scan_times, record_scan_violations
+from marlowe.store.violations import Ledger, checked_scan_times, record_scan_violations
 
 T0 = datetime(2026, 12, 21, 12, tzinfo=UTC)
 STEP = timedelta(minutes=5)
@@ -35,10 +35,11 @@ def _record(
 ) -> int:
     return record_scan_violations(
         connection,
+        ledger=Ledger.PAIRS,
         scan_ts=scan,
         previous_scan_ts=previous,
         checks=checks,
-        links_checked=10,
+        subjects_checked=10,
         buffer=BUFFER,
         min_size=MIN_SIZE,
     )
@@ -78,4 +79,26 @@ def test_small_edges_are_recorded_but_not_flagged(
 
 def test_checked_scans_are_remembered(connection: duckdb.DuckDBPyConnection) -> None:
     _record(connection, T0, None, [])
-    assert checked_scan_times(connection) == {T0}
+    assert checked_scan_times(connection, Ledger.PAIRS) == {T0}
+
+
+def test_pair_and_group_ledgers_are_kept_apart(connection: duckdb.DuckDBPyConnection) -> None:
+    _record(connection, T0, None, [_check("X", 20_000)])
+    assert checked_scan_times(connection, Ledger.GROUPS) == set()  # groups still backfill T0
+
+    for ledger in (Ledger.GROUPS, Ledger.PAIRS):
+        record_scan_violations(
+            connection,
+            ledger=ledger,
+            scan_ts=T0 + STEP,
+            previous_scan_ts=T0,
+            checks=[_check("X", 30_000)],
+            subjects_checked=1,
+            buffer=BUFFER,
+            min_size=MIN_SIZE,
+        )
+    rows = connection.execute(
+        "SELECT subject, scans_seen FROM violations ORDER BY subject"
+    ).fetchall()
+    # The pair episode continues from T0; the group one starts fresh at T0 + STEP.
+    assert rows == [("group", 1), ("link", 2)]
