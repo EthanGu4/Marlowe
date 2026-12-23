@@ -4,7 +4,15 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from marlowe.money import ONE_DOLLAR, format_dollars, parse_dollars, parse_shares
+from marlowe.money import (
+    ONE_DOLLAR,
+    Micros,
+    MicroShares,
+    cost_of_shares,
+    format_dollars,
+    parse_dollars,
+    parse_shares,
+)
 
 
 @pytest.mark.parametrize(
@@ -43,3 +51,9 @@ def test_format_dollars() -> None:
 def test_parse_round_trips_any_six_decimal_amount(micros: int) -> None:
     text = str(Decimal(micros) / 1_000_000)
     assert parse_dollars(text) == micros
+
+
+def test_cost_of_shares_rounds_up_to_the_next_micro_dollar() -> None:
+    assert cost_of_shares(Micros(333_333), MicroShares(3_000_000)) == 999_999
+    assert cost_of_shares(Micros(1), MicroShares(1)) == 1  # 1e-12 dollars still costs a micro
+    assert cost_of_shares(Micros(500_000), MicroShares(0)) == 0

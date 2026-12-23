@@ -47,6 +47,14 @@ def parse_shares(text: str | float) -> MicroShares:
     return MicroShares(_parse_scaled(text))
 
 
+def cost_of_shares(price: Micros, shares: MicroShares) -> Micros:
+    """What ``shares`` cost at ``price``, rounded up when it falls between two micro-dollars.
+
+    Rounding up keeps every simulated purchase at least as expensive as the real one.
+    """
+    return Micros(-(-price * shares // SCALE))
+
+
 def format_dollars(amount: Micros) -> str:
     """Render micro-dollars as a dollar string for logs and reports, e.g. ``$0.373``."""
     return f"${Decimal(amount) / SCALE:.6f}".rstrip("0").rstrip(".")
