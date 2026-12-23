@@ -180,3 +180,48 @@ what the finder actually sees. Calling "A implies B" as "B implies A" would buy 
 bundle, so it is not partly right. With about 200 labels and few true links among them, the
 intervals will be wide, and the writeup should say so.
 
+## 2026-12-23: Groups of three or more markets, checked by linear program
+
+**Decision.** every exclusive event with at least three markets (the venue says at most one
+resolves Yes) becomes a link group. Its outcomes are "market i alone wins" for each i plus
+"none wins". The check solves `min c^T x s.t. A x >= 1, x >= 0` over every Yes and No ask with
+HiGHS (`scipy.optimize.linprog`): once with the asks alone, whose shortfall below $1 is the
+gross edge, and once with each ask plus its one-share fee, to choose the bundle after fees.
+That bundle is scaled to the sizes on offer, rounded down to whole micro-shares and priced
+with the venues' exact fees. Its guaranteed payout is recomputed from the rounded shares in
+every outcome.
+
+**Why.**
+- Pairs miss mispricings that only exist across a group. Three Nos at 66c: every pair costs
+  $1.32 for $1, but all three cost $1.98 and pay at least $2.
+- The "none wins" outcome is always kept. Marlowe does not assume an event is exhaustive (a
+  venue may settle every market No, or have an outcome it does not list). An extra outcome
+  only makes the check stricter. As a result, "buy every Yes" is never treated as a sure thing.
+- Running the solver on all ~3,600 groups each scan would be slow, so a closed-form test picks
+  the groups to solve. By LP duality a group is mispriced exactly when no probabilities fit all
+  its asks. For an exclusive group that means some market has yes + no < $1, or
+  `sum(1 - no_ask) > 1`. A property test checks this test never skips a group the solver
+  would flag.
+- Members whose rules differ from the event's template beyond their names, or duplicate
+  another member word for word, are left out. The same rule applies to exclusive pairs. A
+  group with fewer than three agreeing members stays unverified, with all its members, for
+  review.
+- Threshold ladders are not made into groups. A ladder of one-sided thresholds is a chain,
+  and a chain's prices are consistent exactly when every pair is, which the pair check already
+  covers. Ladders that mix bucket types (between, above, below) could add something, but there
+  were only about 35 of them on 2026-12-22.
+- The pair and group checks keep separate ledgers of checked scans (`checked_scans`,
+  `checked_group_scans`), so the group check backfilled the scans the pair check had already
+  done.
+
+**Finding (49 overnight scans, 2026-12-22).** 2,229 of 3,612 groups verified. The group check
+found 42 violation episodes (617 scan observations), against 6 episodes for pairs. They are
+mostly "buy every No" bundles across big candidate fields (9 to 46 legs). The largest gross
+edge was 0.67c per $1 of payout. After fees, only two groups ever made money, both far below
+the 1c buffer, so none was flagged:
+- the Polymarket first-round vote in Wallis-et-Futuna, at 0.38c per $1 on up to $3 of payout,
+  open all 49 scans;
+- the Polymarket 2026-27 receiving touchdowns leader, at 0.05c per $1 on $18.81, in 7 short
+  episodes. A group violation whose best bundle has two legs
+repeats a pair violation; one of the 13 in the last scan did.
+
