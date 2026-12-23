@@ -5,8 +5,6 @@ shared database, so neither side ever waits on the other's DuckDB lock (the same
 scanner exports its markets).
 """
 
-import logging
-import os
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -15,8 +13,7 @@ import polars as pl
 from marlowe.clock import from_storage, to_storage
 from marlowe.links.pair_relation import PairRelation
 from marlowe.store.labels import Label
-
-logger = logging.getLogger(__name__)
+from marlowe.store.parquet_export import swap_into_place
 
 _SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "market_a": pl.String,
@@ -51,13 +48,7 @@ def export_labeled_links(labels: Sequence[Label], path: Path) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
     pl.DataFrame(rows, schema=_SCHEMA).write_parquet(partial)
-    try:
-        os.replace(partial, path)
-    except PermissionError:
-        logger.warning("Labeled links export %s is in use; keeping the previous one", path)
-        partial.unlink(missing_ok=True)
-        return False
-    return True
+    return swap_into_place(partial, path)
 
 
 def read_labeled_links(path: Path) -> list[Label]:
