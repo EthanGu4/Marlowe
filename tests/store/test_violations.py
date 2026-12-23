@@ -12,7 +12,15 @@ BUFFER, MIN_SIZE = Micros(10_000), MicroShares(1_000_000)
 
 
 def _check(link_id: str, gross: int, size: int = 10_000_000) -> PairCheck:
-    leg = Leg("kalshi:A", Outcome.NO, Micros(400_000), MicroShares(size), Micros(0), Micros(0))
+    leg = Leg(
+        "kalshi:A",
+        Outcome.NO,
+        Micros(400_000),
+        MicroShares(size),
+        MicroShares(size),
+        Micros(0),
+        Micros(0),
+    )
     net = gross * size // 1_000_000
     return PairCheck(
         link_id, (leg, leg), MicroShares(size), Micros(size), Micros(gross), Micros(net)

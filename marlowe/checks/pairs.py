@@ -29,12 +29,13 @@ class Outcome(StrEnum):
 
 @dataclass(frozen=True)
 class Leg:
-    """One purchase in a bundle: an outcome of a market, at its ask, for the bundle size."""
+    """One purchase in a bundle: ``shares`` of an outcome of a market, at its ask."""
 
     market_id: str
     outcome: Outcome
     price: Micros
     available: MicroShares  # size resting at the ask
+    shares: MicroShares  # how many the bundle buys (a pair buys the same on both legs)
     cost: Micros
     fee: Micros
 
@@ -87,6 +88,7 @@ def _leg(market: Market, outcome: Outcome, ask: PriceLevel, size: MicroShares) -
         outcome=outcome,
         price=ask.price,
         available=ask.size,
+        shares=size,
         cost=cost_of_shares(ask.price, size),
         fee=taker_fee(market, ask.price, size),
     )
