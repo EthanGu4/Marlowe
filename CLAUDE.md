@@ -81,7 +81,7 @@ The scanner runs from a separate worktree, `../Marlowe-scanner`, kept on `main`.
 
 - `markets`: id, venue, event, question, rules_text, rules_hash, category, close_ts, result
 - `snapshots`: market_id, ts, yes/no bid and ask with sizes (Parquet by date, broad scan)
-- `focus_snapshots`: the same, every 30 s for linked markets only (Parquet by date)
+- `focus_snapshots`: the same, every 30 s for linked markets and their events (Parquet by date)
 - `links`: market_a, market_b, relation, source (`structural`, `human`, `model`), confidence, evidence, verified
 - `link_groups`: exclusive events of 3+ markets (for LP checks)
 - `violations`, `paper_trades`: mispricing episodes and the desk's simulated trades
@@ -92,7 +92,7 @@ Schema changes go through `store/schema.sql` (or `research.sql`) and a migration
 ## Pipeline
 
 1. **Broad scan** every 5 min: markets, rules, best bid/ask with sizes (Sports, Politics/Elections).
-2. **Focused scan** every 30 s: only markets in verified cross-venue links, for price discovery.
+2. **Focused scan** every 30 s: markets in verified cross-venue links and the rest of their events, for price discovery and the coherence engine.
 3. **Links:** structural links from venue structure; candidates from embeddings; hand labels and model judgements decide cross-venue links.
 4. **Checks:** pairs in closed form (A implies B: `1 - ask_B_yes - ask_A_no - fees`); groups via LP `min c^T x s.t. A x >= 1, x >= 0`. Flag only above a 1c buffer and a minimum size.
 5. **Coherence engine:** project prices onto the consistent set defined by the graph; store fair prices and incoherence.

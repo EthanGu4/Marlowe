@@ -1,18 +1,20 @@
 """The focused scan: only the markets in verified cross-venue links, every few seconds.
 
 The broad scan reads every market every 5 minutes, which is too coarse to see which venue
-moves first on news. This scan reads only the few hundred markets in hand-verified links, so
-it can poll every 30 seconds within what the broad scan leaves of each venue's rate limit.
+moves first on news. This scan reads only the markets in hand-verified links plus the other
+open markets of their events (every candidate in a nomination, not just the one labeled), so
+the coherence engine sees whole events. That is about 1,600 markets, few enough to poll every
+30 seconds within what the broad scan leaves of each venue's rate limit.
 
-It never opens the database. The market list comes from the labeled links export, which it
-rereads whenever the file changes. Snapshots are buffered and written every few minutes, so
-the folder gains hundreds of files a day rather than thousands.
+It never opens the database. The market list comes from the labeled links export and the
+markets export, reread whenever either file changes. Snapshots are buffered and written
+every few minutes, so the folder gains hundreds of files a day rather than thousands.
 """
 
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from itertools import batched
 from pathlib import Path
@@ -27,6 +29,7 @@ from marlowe.ingest.polymarket_schema import GammaMarket
 from marlowe.market_data import Snapshot, Venue
 from marlowe.store.labeled_links import read_labeled_links
 from marlowe.store.labels import Label
+from marlowe.store.markets import read_market_events
 from marlowe.store.parquet import write_snapshots
 
 logger = logging.getLogger(__name__)
@@ -38,9 +41,16 @@ GAMMA_IDS_PER_REQUEST = 50  # repeated condition_ids in GET /markets
 FOCUS_SOURCE = "focus"  # file name suffix: one file holds both venues
 
 
-def focus_market_ids(labels: Iterable[Label]) -> list[str]:
-    """Every market that sits in at least one hand-verified link."""
-    return sorted({market for label in labels for market in (label.market_a, label.market_b)})
+def focus_market_ids(labels: Iterable[Label], events: Mapping[str, str]) -> list[str]:
+    """Every market in a hand-verified link, plus the other open markets of its event.
+
+    ``events`` maps each open market to its event. A linked market missing from it (closed,
+    or not exported yet) is still kept: the scan finds out for itself whether it trades.
+    """
+    linked = {market for label in labels for market in (label.market_a, label.market_b)}
+    linked_events = {events[market] for market in linked if market in events}
+    neighbours = {market for market, event in events.items() if event in linked_events}
+    return sorted(linked | neighbours)
 
 
 def venue_keys(market_ids: Iterable[str], venue: Venue) -> list[str]:
@@ -118,22 +128,32 @@ class FocusScanner:
         return snapshots
 
 
-class LinkedMarkets:
-    """The focus list, reread from the labeled links export whenever the file changes."""
+def _modified(path: Path) -> float | None:
+    return path.stat().st_mtime if path.exists() else None
 
-    def __init__(self, path: Path) -> None:
-        self._path = path
-        self._stamp: float | None = None
+
+class LinkedMarkets:
+    """The focus list, rebuilt whenever the labeled links or markets export changes."""
+
+    def __init__(self, links_path: Path, markets_path: Path) -> None:
+        self._links_path = links_path
+        self._markets_path = markets_path
+        self._stamps: tuple[float | None, float | None] | None = None
         self.market_ids: list[str] = []
 
     def refresh(self) -> bool:
-        """Reload if the export changed; True when the list was reloaded."""
-        stamp = self._path.stat().st_mtime if self._path.exists() else None
-        if stamp == self._stamp:
+        """Rebuild if either export changed; True when the list was rebuilt."""
+        stamps = (_modified(self._links_path), _modified(self._markets_path))
+        if stamps == self._stamps:
             return False
-        self._stamp = stamp
-        self.market_ids = focus_market_ids(read_labeled_links(self._path))
-        logger.info("Focused scan: %d markets in verified links", len(self.market_ids))
+        self._stamps = stamps
+        before = len(self.market_ids)
+        labels = read_labeled_links(self._links_path)
+        self.market_ids = focus_market_ids(labels, read_market_events(self._markets_path))
+        if len(self.market_ids) != before:
+            logger.info(
+                "Focused scan: %d markets (verified links and their events)", len(self.market_ids)
+            )
         return True
 
 
@@ -169,7 +189,10 @@ async def focus_forever(
         while max_scans is None or scans < max_scans:
             started = time.monotonic()
             try:
-                if linked.refresh() or started - last_refresh >= refresh_seconds:
+                # A new list only adds lookups for markets not seen yet; the full lookup is
+                # redone on a timer, since the markets export changes every broad scan.
+                linked.refresh()
+                if started - last_refresh >= refresh_seconds:
                     scanner.forget_markets()
                     last_refresh = started
                 if linked.market_ids:

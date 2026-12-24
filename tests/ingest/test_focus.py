@@ -67,10 +67,17 @@ def _label(market_a: str, market_b: str) -> Label:
     )
 
 
-def test_focuses_on_every_market_in_a_link_once() -> None:
+def test_focuses_on_linked_markets_and_the_rest_of_their_events() -> None:
     labels = [_label("kalshi:A", "polymarket:0x1"), _label("kalshi:A", "polymarket:0x2")]
-    ids = focus_market_ids(labels)
-    assert ids == ["kalshi:A", "polymarket:0x1", "polymarket:0x2"]
+    events = {
+        "kalshi:A": "kalshi:NOMINEE",
+        "kalshi:B": "kalshi:NOMINEE",  # same event as a linked market: watched too
+        "kalshi:C": "kalshi:OTHER",  # unrelated event: left out
+        "polymarket:0x1": "polymarket:7",
+    }
+    ids = focus_market_ids(labels, events)
+    # 0x2 is not in the export (closed, or not exported yet) but stays: the scan checks it.
+    assert ids == ["kalshi:A", "kalshi:B", "polymarket:0x1", "polymarket:0x2"]
     assert venue_keys(ids, Venue.POLYMARKET) == ["0x1", "0x2"]
 
 
@@ -129,7 +136,7 @@ async def test_buffers_scans_and_writes_them_on_exit(tmp_path: Path) -> None:
     )
     await focus_forever(
         _scanner(),
-        LinkedMarkets(links_path),
+        LinkedMarkets(links_path, tmp_path / "markets.parquet"),
         tmp_path / "focus",
         interval_seconds=30,
         flush_seconds=3600,  # never reached: everything is written when the loop ends
@@ -146,7 +153,7 @@ async def test_buffers_scans_and_writes_them_on_exit(tmp_path: Path) -> None:
 async def test_waits_quietly_until_links_exist(tmp_path: Path) -> None:
     await focus_forever(
         _scanner(),
-        LinkedMarkets(tmp_path / "missing.parquet"),
+        LinkedMarkets(tmp_path / "missing.parquet", tmp_path / "markets.parquet"),
         tmp_path / "focus",
         interval_seconds=30,
         flush_seconds=0,

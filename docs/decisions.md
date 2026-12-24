@@ -379,3 +379,9 @@ January 2028. Real cross-venue disagreement, but long-dated gaps pay less than c
   `data/focus/date=.../HHMMSS-focus.parquet`, buffered and written every 10 minutes and on exit
   (about 144 files a day instead of 2,880). Its rate budgets (Kalshi 1/s, Polymarket 2/s) add
   to the broad scan's (4/s and 20/s); Kalshi refused requests at 10/s.
+- **Event neighbours (same day):** the focus list now also holds every other open market in
+  the events of linked markets, so the coherence engine sees whole fields (every 2028
+  nominee, not only the one labeled). 273 markets became 1,605 across 105 events; one live
+  scan priced 1,565 of them in 11 seconds. The list is rebuilt whenever the markets export
+  changes; Polymarket lookups for markets already known are not redone until the hourly
+  refresh. Expect very roughly 100 MB of focused data a day.

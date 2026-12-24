@@ -183,6 +183,19 @@ def read_market_export(path: Path, *, active_only: bool) -> list[Market]:
         connection.close()
 
 
+def read_market_events(path: Path) -> dict[str, str]:
+    """Each open market's event, as ``venue:event_id``, from the export; empty if none yet."""
+    if not path.exists():
+        return {}
+    frame = (
+        pl.scan_parquet(path)
+        .filter(pl.col("status") == "active")
+        .select("id", pl.concat_str("venue", pl.lit(":"), "event_id").alias("event"))
+        .collect()
+    )
+    return dict(zip(frame["id"], frame["event"], strict=True))
+
+
 def record_results(connection: duckdb.DuckDBPyConnection, results: Mapping[str, str]) -> int:
     """Store how markets resolved ('yes' or 'no'); returns how many rows changed."""
     rows = [(result, market_id) for market_id, result in sorted(results.items())]

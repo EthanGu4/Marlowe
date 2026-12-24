@@ -32,7 +32,7 @@ async def _focus(settings: Settings, once: bool) -> None:
         clob = await stack.enter_async_context(
             http_client(settings, settings.polymarket_clob_url, polymarket_rate)
         )
-        linked = LinkedMarkets(settings.labeled_links_path)
+        linked = LinkedMarkets(settings.labeled_links_path, settings.markets_export_path)
         if not linked.refresh() or not linked.market_ids:
             logger.warning(
                 "No verified links in %s yet: run `marlowe label` to export them. "
