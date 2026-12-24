@@ -13,7 +13,7 @@ import asyncio
 import logging
 import random
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from types import TracebackType
 from typing import Any, Self
 
@@ -69,6 +69,10 @@ def retry_after_seconds(response: httpx.Response) -> float | None:
     return seconds if seconds >= 0 else None
 
 
+# A dict, or (key, value) pairs when a key repeats.
+QueryParams = dict[str, Any] | Sequence[tuple[str, str]]
+
+
 class JsonClient:
     """Rate-limited, retrying JSON requests against one base URL."""
 
@@ -107,8 +111,11 @@ class JsonClient:
     ) -> None:
         await self._http.aclose()
 
-    async def get(self, path: str, params: dict[str, Any] | None = None) -> Any:
-        """GET ``path`` and return the decoded JSON body."""
+    async def get(self, path: str, params: QueryParams | None = None) -> Any:
+        """GET ``path`` and return the decoded JSON body.
+
+        ``params`` may be a list of pairs to repeat a key (``?id=a&id=b``).
+        """
         return await self._request("GET", path, params=params)
 
     async def post(self, path: str, body: Any) -> Any:

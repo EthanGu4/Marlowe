@@ -93,7 +93,8 @@ def to_market(market: GammaMarket, category: str, rate: Fraction) -> Market:
     )
 
 
-def _is_tradable_yes_no(market: GammaMarket) -> bool:
+def is_tradable_yes_no(market: GammaMarket) -> bool:
+    """An open Yes/No market with an order book: the only shape Marlowe prices."""
     return (
         market.enable_order_book
         and not market.closed
@@ -182,7 +183,7 @@ class PolymarketSource:
                     unparseable.append(str(raw.get("id")))
                     logger.debug("Skipping Gamma market %s: %s", raw.get("id"), error)
                     continue
-                if _is_tradable_yes_no(market):
+                if is_tradable_yes_no(market):
                     yield market
             cursor = page.next_cursor
             if not cursor or cursor in seen_cursors:
@@ -192,12 +193,15 @@ class PolymarketSource:
         logger.error("Polymarket tag %d: stopped after %d pages", tag_id, self._max_pages)
 
     async def _books(self, token_pairs: Sequence[list[str]]) -> dict[str, OrderBook]:
-        """Order books for every token, fetched in batches, keyed by token id."""
-        token_ids = [token for pair in token_pairs for token in pair]
-        books: dict[str, OrderBook] = {}
-        for batch in batched(token_ids, BOOKS_BATCH_LIMIT):
-            body = await self._clob.post("/books", [{"token_id": token} for token in batch])
-            for raw in body:
-                book = OrderBook.model_validate(raw)
-                books[book.asset_id] = book
-        return books
+        return await fetch_books(self._clob, [token for pair in token_pairs for token in pair])
+
+
+async def fetch_books(clob: JsonClient, token_ids: Sequence[str]) -> dict[str, OrderBook]:
+    """Order books for every token, fetched in batches, keyed by token id."""
+    books: dict[str, OrderBook] = {}
+    for batch in batched(token_ids, BOOKS_BATCH_LIMIT):
+        body = await clob.post("/books", [{"token_id": token} for token in batch])
+        for raw in body:
+            book = OrderBook.model_validate(raw)
+            books[book.asset_id] = book
+    return books
