@@ -74,3 +74,16 @@ def test_scans_are_listed_in_order_and_read_back(tmp_path: Path) -> None:
         "kalshi:A": _snapshot("kalshi:A", 260_000),
         "polymarket:B": _snapshot("polymarket:B", None),
     }
+
+
+FILTER_SCAN_TS = datetime(2026, 12, 24, 1, 0, tzinfo=UTC)
+
+
+def test_reads_only_the_markets_asked_for(tmp_path: Path) -> None:
+    snapshots = [
+        Snapshot("kalshi:A", FILTER_SCAN_TS, None, None, None, None, None),
+        Snapshot("kalshi:B", FILTER_SCAN_TS, None, None, None, None, None),
+    ]
+    path = write_snapshots(snapshots, tmp_path, FILTER_SCAN_TS, source="kalshi")
+    assert path is not None
+    assert [s.market_id for s in read_snapshots([path], {"kalshi:B"})] == ["kalshi:B"]
