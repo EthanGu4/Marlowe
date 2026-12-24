@@ -1,60 +1,81 @@
-"""The coherence engine: the nearest set of probabilities that obeys every link.
+"""The coherence engine: the probabilities closest to the quotes that obey every link.
 
-Quoted prices p rarely satisfy every link at once: a nominee may trade above the chance of
-winning the nomination's ladder rung below it, or a field of candidates may sum past 100%.
-The engine finds the probabilities q closest to p that satisfy all the constraints:
+Each market's quote says its probability lies between its bid and its ask (``prices``). The
+links say how probabilities relate (``constraints``). Usually some quotes cannot all hold at
+once: a field of nominees whose bids sum past 100%, or a title market bid above the ask of
+the final it implies. The engine finds probabilities q that obey every link and leave the
+quoted ranges as little as possible:
 
-    minimise   sum_i  w_i * KL(q_i || p_i)
-    subject to every link and group constraint,  0 < q_i < 1,
+    minimise   sum_i KL(q_i || r_i)
+    subject to every link and group constraint,
+               bid_i <= r_i <= ask_i,   0 < q_i < 1,
 
-where KL(q || p) = q log(q / p) + (1 - q) log((1 - q) / (1 - p)) is the Kullback-Leibler
-divergence between two coins. KL rather than squared distance because probabilities near 0
-and 1 carry more information: moving a 1c market to 2c doubles its odds, moving 50c to 51c
-barely changes them, and KL charges for exactly that. The same projection is how a
-combinatorial market maker removes arbitrage between related markets.
+where KL(q || r) = q log(q / r) + (1 - q) log((1 - q) / (1 - r)) is the Kullback-Leibler
+divergence between two coins.
 
-The problem is convex (KL is convex in q, the constraints are linear), so the answer is
-unique and any local solver finds it. Its gradient is ``w_i * (logit(q_i) - logit(p_i))``,
-which gives the intuition: two markets forced to be equal settle at the weighted average of
-their log-odds, so the better-quoted market moves less.
+* r_i is the nearest probability market i accepts, so the first sum is zero whenever q stays
+  inside every range. Its value at the optimum is the **incoherence**: how far the quotes
+  are from any coherent set of probabilities.
+* KL rather than squared distance because odds matter more near 0 and 1: moving 1c to 2c
+  doubles a market's odds, moving 50c to 51c barely changes them.
+* Many answers are often equally coherent (any point inside overlapping ranges). A second
+  solve keeps that coherence and picks the answer with the least KL from the midpoints, so
+  every market gets a single fair price.
 
-Each connected component of the graph is solved on its own: markets that share no
-constraint cannot affect each other. Markets that appear in a constraint but have no quote
-take part as free variables (they can absorb a constraint) but get no fair price.
+Incoherence above zero has a concrete meaning. If no coherent q fits inside every range,
+Farkas' lemma gives a bundle of trades at the quoted bids and asks that pays at least what it
+costs in every outcome the links allow: an arbitrage before fees. The engine is the
+continuous version of the pair and group checks; incoherence measures how far the quotes
+are from offering a riskless bundle.
+
+The problem is convex (KL is jointly convex in q and r, the constraints are linear), so its
+answer is unique. It is solved with Clarabel, an interior-point solver for exactly this kind
+of problem, which proves the optimum rather than just stopping near it. All components are
+solved in one problem; markets in different components never interact, so the answer is the
+same as solving them one by one.
 """
 
 import hashlib
 import logging
-import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+import cvxpy as cp
 import numpy as np
-from scipy.optimize import Bounds, minimize, nnls
+import scipy.sparse as sparse
 
 from marlowe.graph.constraints import Constraint
-from marlowe.graph.prices import EDGE, QuotedProbability
+from marlowe.graph.prices import EDGE, QuotedRange
 
 logger = logging.getLogger(__name__)
 
-FEASIBILITY_TOLERANCE = 1e-7  # a solution may break a constraint by at most this much
-SOLVER_ITERATIONS = 500
-ACTIVE_TOLERANCE = 1e-7  # a constraint this close to its bound counts as tight
-KKT_TOLERANCE = 1e-6  # relative imbalance allowed in the optimality check
+FEASIBILITY_TOLERANCE = 1e-6  # a solution may break a constraint by at most this much
+# Interior-point answers land a hair from the exact optimum; incoherence below this is
+# round-off (about 0.001c of price), reported as exactly coherent.
+INCOHERENCE_FLOOR = 1e-8
 
 
 @dataclass(frozen=True)
 class FairPrice:
     market_id: str
-    quoted: float
+    bid: float
+    ask: float
     fair: float
-    weight: float
     component_id: str
 
     @property
+    def midpoint(self) -> float:
+        return (self.bid + self.ask) / 2
+
+    @property
     def shift(self) -> float:
-        """How far the graph moves this market's probability (fair minus quoted)."""
-        return self.fair - self.quoted
+        """How far the graph moves this market from its midpoint (fair minus midpoint)."""
+        return self.fair - self.midpoint
+
+    @property
+    def outside(self) -> float:
+        """How far the fair price lies beyond the quoted range; 0 inside it."""
+        return max(self.bid - self.fair, self.fair - self.ask, 0.0)
 
 
 @dataclass(frozen=True)
@@ -62,19 +83,19 @@ class ComponentResult:
     component_id: str
     market_ids: tuple[str, ...]
     constraint_count: int
-    incoherence: float  # the minimised weighted KL: 0 when the quotes already fit every link
-    solved: bool
+    incoherence: float  # KL from the quoted ranges: 0 when some coherent q fits every quote
 
 
 @dataclass(frozen=True)
 class CoherenceResult:
     prices: list[FairPrice]
     components: list[ComponentResult]
+    solved: bool
 
 
 def binary_kl(q: float, p: float) -> float:
     """KL divergence of a coin with chance q from one with chance p."""
-    return q * math.log(q / p) + (1 - q) * math.log((1 - q) / (1 - p))
+    return float(q * np.log(q / p) + (1 - q) * np.log((1 - q) / (1 - p)))
 
 
 def connected_components(constraints: Sequence[Constraint]) -> list[list[Constraint]]:
@@ -104,109 +125,109 @@ def _component_id(market_ids: Sequence[str]) -> str:
 
 def _matrix(
     constraints: Sequence[Constraint], index: Mapping[str, int]
-) -> tuple[np.ndarray, np.ndarray]:
-    """The constraints as ``A @ q <= b``."""
-    a = np.zeros((len(constraints), len(index)))
+) -> tuple[sparse.csr_matrix, np.ndarray]:
+    """The constraints as ``A @ q <= b``, sparse: most links touch two markets."""
+    rows, columns, values = [], [], []
     for row, constraint in enumerate(constraints):
         for market, coefficient in constraint.terms:
-            a[row, index[market]] += coefficient
+            rows.append(row)
+            columns.append(index[market])
+            values.append(coefficient)
+    a = sparse.csr_matrix((values, (rows, columns)), shape=(len(constraints), len(index)))
     return a, np.array([constraint.bound for constraint in constraints], dtype=float)
 
 
-def _logit(x: np.ndarray) -> np.ndarray:
-    return np.log(x) - np.log1p(-x)
+def _kl(q: cp.Expression, r: cp.Expression | np.ndarray) -> cp.Expression:
+    return cp.rel_entr(q, r) + cp.rel_entr(1 - q, 1 - r)
 
 
-def is_optimal(q: np.ndarray, gradient: np.ndarray, a: np.ndarray, b: np.ndarray) -> bool:
-    """Check the optimality (KKT) conditions of a convex problem at a feasible point.
-
-    At the optimum, the pull of the objective (its gradient) is exactly balanced by the
-    constraints that are tight there: ``gradient + A_tight^T @ multipliers = 0`` with every
-    multiplier >= 0, where a market pinned at a bound counts as a tight constraint too. For a
-    convex problem that balance is a proof of optimality. Non-negative least squares finds
-    the best multipliers, and the point passes if they leave almost no imbalance. Each
-    multiplier is also the constraint's "price": how much incoherence that link absorbs.
-    """
-    tight = a[a @ q - b > -ACTIVE_TOLERANCE]
-    at_floor = np.eye(len(q))[q <= EDGE * 1.0001]
-    at_ceiling = np.eye(len(q))[q >= (1 - EDGE) * 0.9999]
-    pushes = np.vstack([tight, -at_floor, at_ceiling])
-    if len(pushes) == 0:
-        return bool(np.linalg.norm(gradient) <= KKT_TOLERANCE)
-    _, imbalance = nnls(pushes.T, -gradient)
-    return bool(imbalance <= KKT_TOLERANCE * max(1.0, float(np.linalg.norm(gradient))))
+def _solve(problem: cp.Problem, size: int) -> float | None:
+    """Solve and return the optimal value; None (logged) unless the solver proves optimality."""
+    try:
+        problem.solve(solver=cp.CLARABEL)
+    except cp.error.SolverError:
+        logger.exception("Coherence solve failed on %d markets", size)
+        return None
+    if problem.status != cp.OPTIMAL:
+        logger.warning("Coherence solve on %d markets ended %s", size, problem.status)
+        return None
+    return float(problem.value)
 
 
-def project(
-    constraints: Sequence[Constraint], quotes: Mapping[str, QuotedProbability]
+def solve_fair_prices(
+    constraints: Sequence[Constraint], quotes: Mapping[str, QuotedRange]
 ) -> dict[str, float] | None:
-    """The coherent probabilities of one component's markets; None if the solver failed."""
+    """Coherent probabilities for every market in ``constraints``; None if the solve failed.
+
+    Markets without a quote take part as free variables: they can absorb a constraint (in
+    A -> B -> C an unquoted B just sits between A and C) but have no range to leave.
+    """
     markets = sorted({market for constraint in constraints for market in constraint.market_ids})
     index = {market: position for position, market in enumerate(markets)}
     a, b = _matrix(constraints, index)
-    quoted = [quotes.get(market) for market in markets]
-    p = np.array([quote.probability if quote else 0.5 for quote in quoted])
-    w = np.array([quote.weight if quote else 0.0 for quote in quoted])  # free if unquoted
-    has_quote = w > 0
+    quoted = [position for position, market in enumerate(markets) if market in quotes]
+    bid = np.array([quotes[markets[i]].bid for i in quoted])
+    ask = np.array([quotes[markets[i]].ask for i in quoted])
 
-    if np.all(a @ p <= b + FEASIBILITY_TOLERANCE):
-        return dict(zip(markets, p.tolist(), strict=True))  # already coherent: nothing moves
-
-    def objective(q: np.ndarray) -> float:
-        kl = q * (np.log(q) - np.log(p)) + (1 - q) * (np.log1p(-q) - np.log1p(-p))
-        return float(np.sum(w * kl))
-
-    def gradient(q: np.ndarray) -> np.ndarray:
-        return np.where(has_quote, w * (_logit(q) - _logit(p)), 0.0)
-
-    result = minimize(
-        objective,
-        p,
-        jac=gradient,
-        method="SLSQP",
-        bounds=Bounds(EDGE, 1 - EDGE),
-        constraints=[{"type": "ineq", "fun": lambda q: b - a @ q, "jac": lambda q: -a}],
-        options={"maxiter": SOLVER_ITERATIONS, "ftol": 1e-12},
+    q = cp.Variable(len(markets))
+    nearest = cp.Variable(len(quoted))  # r: the nearest probability each market accepts
+    links_hold = [a @ q <= b, q >= EDGE, q <= 1 - EDGE]
+    # Stage 1: be as coherent as the quotes allow.
+    stage_one = cp.Problem(
+        cp.Minimize(cp.sum(_kl(q[quoted], nearest))),
+        [*links_hold, nearest >= bid, nearest <= ask],
     )
-    q = np.clip(result.x, EDGE, 1 - EDGE)
-    worst = float(np.max(a @ q - b))
-    # SLSQP sometimes stops a hair from the optimum with "positive directional derivative",
-    # a precision quirk. Its answer is accepted only if it provably is optimal (see below).
-    if worst > FEASIBILITY_TOLERANCE or not (result.success or is_optimal(q, gradient(q), a, b)):
-        logger.warning(
-            "Coherence solve failed on %d markets (%s; worst violation %.2e)",
-            len(markets),
-            result.message,
-            worst,
-        )
+    if _solve(stage_one, len(markets)) is None or q.value is None:
         return None
-    return dict(zip(markets, q.tolist(), strict=True))
+    # Stage 2: let each market move anywhere between its own range and where stage 1 put it.
+    # No market ends further outside its range, so no coherence is given back, and among
+    # those answers take the one nearest the midpoints.
+    pushed = q.value[quoted]
+    low, high = np.minimum(bid, pushed), np.maximum(ask, pushed)
+    stage_two = cp.Problem(
+        cp.Minimize(cp.sum(_kl(q[quoted], (bid + ask) / 2))),
+        [*links_hold, q[quoted] >= low, q[quoted] <= high],
+    )
+    if _solve(stage_two, len(markets)) is None or q.value is None:
+        return None
+    fair = np.clip(q.value, EDGE, 1 - EDGE)
+    worst = float(np.max(a @ fair - b)) if len(b) else 0.0
+    if worst > FEASIBILITY_TOLERANCE:
+        logger.warning("Coherence solve broke a link by %.2e; discarded", worst)
+        return None
+    return dict(zip(markets, fair.tolist(), strict=True))
+
+
+def _range_penalty(fair: float, quote: QuotedRange) -> float:
+    """KL from the nearest probability inside the quoted range: the incoherence it adds."""
+    nearest = min(max(fair, quote.bid), quote.ask)
+    return binary_kl(fair, nearest)
 
 
 def coherent_prices(
-    constraints: Sequence[Constraint], quotes: Mapping[str, QuotedProbability]
+    constraints: Sequence[Constraint], quotes: Mapping[str, QuotedRange]
 ) -> CoherenceResult:
-    """Fair prices for every quoted market in a constrained component, component by component."""
+    """Fair prices for every quoted market that some link constrains, with incoherence.
+
+    Constraints among markets with no quote at all are dropped first: they carry no
+    information and would only add free variables.
+    """
+    constraints = [c for c in constraints if any(market in quotes for market in c.market_ids)]
+    fair = solve_fair_prices(constraints, quotes) if constraints else {}
+    if fair is None:
+        return CoherenceResult([], [], solved=False)
     prices: list[FairPrice] = []
     components: list[ComponentResult] = []
     for component in connected_components(constraints):
         markets = sorted({market for c in component for market in c.market_ids})
-        quoted = [market for market in markets if market in quotes]
-        if not quoted:
-            continue
         component_id = _component_id(markets)
-        fair = project(component, quotes)
-        incoherence = 0.0
-        if fair is not None:
-            for market in quoted:
-                quote = quotes[market]
-                incoherence += quote.weight * binary_kl(fair[market], quote.probability)
-                prices.append(
-                    FairPrice(market, quote.probability, fair[market], quote.weight, component_id)
-                )
+        quoted = [market for market in markets if market in quotes]
+        for market in quoted:
+            quote = quotes[market]
+            prices.append(FairPrice(market, quote.bid, quote.ask, fair[market], component_id))
+        incoherence = sum(_range_penalty(fair[market], quotes[market]) for market in quoted)
+        incoherence = incoherence if incoherence >= INCOHERENCE_FLOOR else 0.0
         components.append(
-            ComponentResult(
-                component_id, tuple(markets), len(component), incoherence, fair is not None
-            )
+            ComponentResult(component_id, tuple(markets), len(component), incoherence)
         )
-    return CoherenceResult(prices, components)
+    return CoherenceResult(prices, components, solved=True)
