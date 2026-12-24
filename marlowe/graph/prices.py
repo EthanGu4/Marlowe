@@ -15,7 +15,10 @@ from dataclasses import dataclass
 from marlowe.market_data import Snapshot
 from marlowe.money import SCALE
 
-EDGE = 1e-6  # probabilities are kept strictly inside (0, 1), where the KL divergence is finite
+# Probabilities are kept inside [EDGE, 1 - EDGE]: the KL divergence is infinite at 0 and 1, and
+# much closer than this the solver loses precision. 0.01c is the finest tick either venue
+# quotes (Kalshi, near 0 and 1), so no real quote is cut off.
+EDGE = 1e-4
 
 
 @dataclass(frozen=True)
