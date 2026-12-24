@@ -18,8 +18,8 @@ from marlowe.money import SCALE, Micros, MicroShares
 # Taker fee = 0.07 * C * P * (1 - P) * series fee_multiplier.
 # Rounding: "Fee from the fee model, rounded up to the nearest $0.000001" (verified 2026-12-21,
 #   https://docs.kalshi.com/getting_started/fee_rounding.md).
-# UNVERIFIED: the 0.07 coefficient. It comes from the project guide; the official schedule
-#   (https://kalshi.com/fee-schedule) could not be fetched on 2026-12-21. Check it by hand.
+# The 0.07 coefficient was confirmed by hand on the official schedule
+#   (https://kalshi.com/fee-schedule) on 2026-12-23; automated fetches were rate-limited.
 # Series carry fee_type and fee_multiplier (GET /series); on 2026-12-21, 18,260 of 18,275
 #   series had multiplier 1, 14 had 0 and 1 had 0.5.
 KALSHI_TAKER_COEFFICIENT = Fraction(7, 100)
