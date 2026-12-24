@@ -1,4 +1,4 @@
-"""Judgements from local models (the free NLI baseline), stored for scoring like the LLM's."""
+"""Judgements from local models (link classifiers), stored for scoring against hand labels."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -8,7 +8,19 @@ import duckdb
 
 from marlowe.clock import to_storage
 from marlowe.links.pair_relation import PairRelation
-from marlowe.store.llm import StoredJudgement
+
+
+@dataclass(frozen=True)
+class StoredJudgement:
+    """A model's answer for one pair, as the evaluation reads it."""
+
+    market_a: str
+    market_b: str
+    rules_hash_a: str
+    rules_hash_b: str
+    relation: str
+    confidence: float
+    evidence_ok: bool  # False would mean the answer quoted rules text that is not there
 
 
 @dataclass(frozen=True)

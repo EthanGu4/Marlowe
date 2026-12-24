@@ -3,9 +3,9 @@ from pathlib import Path
 
 from marlowe.links.pair_relation import PairRelation
 from marlowe.store.db import connect_research
-from marlowe.store.llm import StoredJudgement
 from marlowe.store.model_judgements import (
     ModelJudgement,
+    StoredJudgement,
     load_model_judgements,
     save_model_judgements,
 )

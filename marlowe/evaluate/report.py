@@ -19,17 +19,15 @@ def finder_report(
     matrix: Counter[tuple[PairRelation, PairRelation]],
     *,
     model: str,
-    prompt_version: str,
 ) -> str:
     """Precision and recall per threshold, then the raw confusion counts."""
     if not scores or scores[0].scored_pairs == 0:
         return (
             "Link finder: no pairs have both a hand label and a judgement yet.\n"
-            "Run `marlowe label`, then `marlowe llm-label` or `marlowe nli-label`."
+            "Run `marlowe label`, then `marlowe nli-label`."
         )
     lines = [
-        f"Link finder ({model}, prompt {prompt_version}) on {scores[0].scored_pairs} "
-        "hand-labeled pairs",
+        f"Link finder ({model}) on {scores[0].scored_pairs} hand-labeled pairs",
         "",
     ]
     for score in scores:
@@ -37,6 +35,6 @@ def finder_report(
         lines.append(f"  precision {_rate(score.precision)}")
         lines.append(f"  recall    {_rate(score.recall)}")
     lines += ["", "Hand label -> finder answer (before threshold and evidence checks)"]
-    for (human, llm), count in sorted(matrix.items(), key=lambda item: (item[0][0], item[0][1])):
-        lines.append(f"  {human:<12} -> {llm:<12} {count:4d}")
+    for (human, found), count in sorted(matrix.items(), key=lambda item: (item[0][0], item[0][1])):
+        lines.append(f"  {human:<12} -> {found:<12} {count:4d}")
     return "\n".join(lines)

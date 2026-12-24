@@ -1,9 +1,9 @@
-"""How good is the LLM link finder? Precision and recall against the hand labels.
+"""How good is a link finder? Precision and recall against the hand labels.
 
 A judgement is scored only where a person labeled the same pair against the same rules (both
-rules hashes match); pairs the person marked unsure are left out. The LLM's answer counts as a
-link only if its quotes checked out and its confidence clears the threshold; otherwise it is
-read as "no link", which is what the paper desk would do with it.
+rules hashes match); pairs the person marked unsure are left out. The finder's answer counts
+as a link only if its confidence clears the threshold and any rules text it quoted is really
+there; otherwise it is read as "no link", which is what the paper desk would do with it.
 
 A link is right only if the relation matches exactly, direction included: calling
 "A implies B" as "B implies A" would buy the wrong bundle, so it is counted as wrong.
@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from marlowe.links.pair_relation import PairRelation
 from marlowe.store.labels import Label
-from marlowe.store.llm import StoredJudgement
+from marlowe.store.model_judgements import StoredJudgement
 
 Z_95 = 1.959964  # two-sided 95% normal quantile
 
@@ -108,7 +108,7 @@ def score_finder(
 def confusion(
     labels: Sequence[Label], judgements: Sequence[StoredJudgement]
 ) -> Counter[tuple[PairRelation, PairRelation]]:
-    """(human relation, LLM's raw relation) counts, before any threshold or evidence check."""
+    """(human relation, finder's raw relation) counts, before any threshold or evidence check."""
     return Counter(
         (label.relation, PairRelation(judgement.relation))
         for label, judgement in matched_pairs(labels, judgements)

@@ -13,7 +13,7 @@ from marlowe.evaluate.finder import (
 )
 from marlowe.links.pair_relation import PairRelation
 from marlowe.store.labels import Label
-from marlowe.store.llm import StoredJudgement
+from marlowe.store.model_judgements import StoredJudgement
 
 NOW = datetime(2026, 12, 22, tzinfo=UTC)
 
