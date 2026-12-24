@@ -105,6 +105,23 @@ def to_market(event: KalshiEvent, market: KalshiMarket, series: KalshiSeries) ->
     )
 
 
+async def fetch_tracked_series(
+    client: JsonClient, categories: list[str]
+) -> dict[str, KalshiSeries]:
+    """Every series whose primary category is tracked and whose fee Marlowe can compute."""
+    series: dict[str, KalshiSeries] = {}
+    for category in categories:
+        body = await client.get("/series", {"category": category})
+        for item in KalshiSeriesList.model_validate(body).series or []:
+            if item.category not in categories:
+                continue  # the filter also matches secondary categories; keep primaries
+            if item.fee_type not in QUADRATIC_FEE_TYPES:
+                logger.warning("Skipping series %s: fee type %s", item.ticker, item.fee_type)
+                continue
+            series[item.ticker] = item
+    return series
+
+
 class KalshiSource:
     """Reads Kalshi's public API. Holds the series cache between scans."""
 
@@ -153,18 +170,9 @@ class KalshiSource:
         )
         if fresh:
             return self._series
-        series: dict[str, KalshiSeries] = {}
-        for category in self._categories:
-            body = await self._client.get("/series", {"category": category})
-            for item in KalshiSeriesList.model_validate(body).series or []:
-                if item.category not in self._categories:
-                    continue  # the filter also matches secondary categories; keep primaries
-                if item.fee_type not in QUADRATIC_FEE_TYPES:
-                    logger.warning("Skipping series %s: fee type %s", item.ticker, item.fee_type)
-                    continue
-                series[item.ticker] = item
-        self._series, self._series_fetched_at = series, now
-        return series
+        self._series = await fetch_tracked_series(self._client, self._categories)
+        self._series_fetched_at = now
+        return self._series
 
     async def _open_event_pages(self) -> AsyncIterator[tuple[KalshiEventsPage, datetime]]:
         """Yield each page of open events with the time it was fetched.

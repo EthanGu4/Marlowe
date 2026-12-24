@@ -1,0 +1,134 @@
+{
+ "cursor": "",
+ "events": [
+  {
+   "event_ticker": "KXNBAGAME-26DEC23DENLAL",
+   "series_ticker": "KXNBAGAME",
+   "title": "Denver vs Los Angeles L",
+   "mutually_exclusive": true,
+   "markets": [
+    {
+     "close_time": "2026-12-24T05:35:37Z",
+     "custom_strike": {
+      "basketball_team": "ba2cb6be-9827-46a8-8e6f-d8661307ba77"
+     },
+     "event_ticker": "KXNBAGAME-26DEC23DENLAL",
+     "market_type": "binary",
+     "open_time": "2026-12-20T03:06:14.836521Z",
+     "result": "yes",
+     "rules_primary": "If Denver wins the Denver vs Los Angeles L Pro Basketball game originally scheduled for Dec 23, 2026, then the market resolves to Yes.",
+     "rules_secondary": "If the Denver vs Los Angeles L game is postponed but begins within 48 hours of its originally scheduled start time, the market will remain open and resolve based on the official final result. If the game is cancelled or not started within 48 hours of its originally scheduled start, all markets will resolve to a fair price.\n\nKalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Governing League. All trademarks, logos, and brand names are the property of their respective owners.",
+     "status": "finalized",
+     "strike_type": "structured",
+     "ticker": "KXNBAGAME-26DEC23DENLAL-DEN",
+     "volume_fp": "5373938.46",
+     "yes_ask_dollars": "1.0000",
+     "yes_ask_size_fp": "0.00",
+     "yes_bid_dollars": "0.0000",
+     "yes_bid_size_fp": "0.00",
+     "yes_sub_title": "Denver"
+    },
+    {
+     "close_time": "2026-12-24T05:35:37Z",
+     "custom_strike": {
+      "basketball_team": "2ef4d31c-0b46-4f43-a403-f44d62489034"
+     },
+     "event_ticker": "KXNBAGAME-26DEC23DENLAL",
+     "market_type": "binary",
+     "open_time": "2026-12-20T03:06:14.836521Z",
+     "result": "no",
+     "rules_primary": "If Los Angeles L wins the Denver vs Los Angeles L Pro Basketball game originally scheduled for Dec 23, 2026, then the market resolves to Yes.",
+     "rules_secondary": "If the Denver vs Los Angeles L game is postponed but begins within 48 hours of its originally scheduled start time, the market will remain open and resolve based on the official final result. If the game is cancelled or not started within 48 hours of its originally scheduled start, all markets will resolve to a fair price.\n\nKalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Governing League. All trademarks, logos, and brand names are the property of their respective owners.",
+     "status": "finalized",
+     "strike_type": "structured",
+     "ticker": "KXNBAGAME-26DEC23DENLAL-LAL",
+     "volume_fp": "10623084.87",
+     "yes_ask_dollars": "1.0000",
+     "yes_ask_size_fp": "0.00",
+     "yes_bid_dollars": "0.0000",
+     "yes_bid_size_fp": "0.00",
+     "yes_sub_title": "Los Angeles L"
+    }
+   ]
+  },
+  {
+   "event_ticker": "KXNBAGAME-26DEC23GSWLAC",
+   "series_ticker": "KXNBAGAME",
+   "title": "Golden State vs Los Angeles C",
+   "mutually_exclusive": true,
+   "markets": [
+    {
+     "close_time": "2026-12-24T06:07:54Z",
+     "custom_strike": {
+      "basketball_team": "502c629b-4da7-40fd-92ab-20cb55411c35"
+     },
+     "event_ticker": "KXNBAGAME-26DEC23GSWLAC",
+     "market_type": "binary",
+     "open_time": "2026-12-20T03:36:05.034569Z",
+     "result": "no",
+     "rules_primary": "If Golden State wins the Golden State vs Los Angeles C Pro Basketball game originally scheduled for Dec 23, 2026, then the market resolves to Yes.",
+     "rules_secondary": "If the Golden State vs Los Angeles C game is postponed but begins within 48 hours of its originally scheduled start time, the market will remain open and resolve based on the official final result. If the game is cancelled or not started within 48 hours of its originally scheduled start, all markets will resolve to a fair price.\n\nKalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Governing League. All trademarks, logos, and brand names are the property of their respective owners.",
+     "status": "finalized",
+     "strike_type": "structured",
+     "ticker": "KXNBAGAME-26DEC23GSWLAC-GSW",
+     "volume_fp": "11666748.18",
+     "yes_ask_dollars": "1.0000",
+     "yes_ask_size_fp": "0.00",
+     "yes_bid_dollars": "0.0000",
+     "yes_bid_size_fp": "0.00",
+     "yes_sub_title": "Golden State"
+    },
+    {
+     "close_time": "2026-12-24T06:07:54Z",
+     "custom_strike": {
+      "basketball_team": "daca4413-0ea1-4db2-a815-f05c181ef0a6"
+     },
+     "event_ticker": "KXNBAGAME-26DEC23GSWLAC",
+     "market_type": "binary",
+     "open_time": "2026-12-20T03:36:05.034569Z",
+     "result": "yes",
+     "rules_primary": "If Los Angeles C wins the Golden State vs Los Angeles C Pro Basketball game originally scheduled for Dec 23, 2026, then the market resolves to Yes.",
+     "rules_secondary": "If the Golden State vs Los Angeles C game is postponed but begins within 48 hours of its originally scheduled start time, the market will remain open and resolve based on the official final result. If the game is cancelled or not started within 48 hours of its originally scheduled start, all markets will resolve to a fair price.\n\nKalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Governing League. All trademarks, logos, and brand names are the property of their respective owners.",
+     "status": "finalized",
+     "strike_type": "structured",
+     "ticker": "KXNBAGAME-26DEC23GSWLAC-LAC",
+     "volume_fp": "5868253.28",
+     "yes_ask_dollars": "1.0000",
+     "yes_ask_size_fp": "0.00",
+     "yes_bid_dollars": "0.0000",
+     "yes_bid_size_fp": "0.00",
+     "yes_sub_title": "Los Angeles C"
+    }
+   ]
+  },
+  {
+   "event_ticker": "KXNBAGAME-26DEC23DENLALX",
+   "series_ticker": "KXNBAGAME",
+   "title": "Denver vs Los Angeles L",
+   "mutually_exclusive": true,
+   "markets": [
+    {
+     "close_time": "2026-12-24T05:35:37Z",
+     "custom_strike": {
+      "basketball_team": "ba2cb6be-9827-46a8-8e6f-d8661307ba77"
+     },
+     "event_ticker": "KXNBAGAME-26DEC23DENLALX",
+     "market_type": "binary",
+     "open_time": "2026-12-20T03:06:14.836521Z",
+     "result": "yes",
+     "rules_primary": "If Denver wins the Denver vs Los Angeles L Pro Basketball game originally scheduled for Dec 23, 2026, then the market resolves to Yes.",
+     "rules_secondary": "If the Denver vs Los Angeles L game is postponed but begins within 48 hours of its originally scheduled start time, the market will remain open and resolve based on the official final result. If the game is cancelled or not started within 48 hours of its originally scheduled start, all markets will resolve to a fair price.\n\nKalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Governing League. All trademarks, logos, and brand names are the property of their respective owners.",
+     "status": "finalized",
+     "strike_type": "structured",
+     "ticker": "KXNBAGAME-26DEC23DENLAL-DENX",
+     "volume_fp": "5373938.46",
+     "yes_ask_dollars": "1.0000",
+     "yes_ask_size_fp": "0.00",
+     "yes_bid_dollars": "0.0000",
+     "yes_bid_size_fp": "0.00",
+     "yes_sub_title": "Denver"
+    }
+   ]
+  }
+ ]
+}

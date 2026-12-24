@@ -1,0 +1,164 @@
+{
+ "markets": [
+  {
+   "candlesticks": [
+    {
+     "end_period_ts": 1797753600,
+     "yes_bid": {
+      "close_dollars": "0.3800",
+      "high_dollars": "0.4400",
+      "low_dollars": "0.3800",
+      "open_dollars": "0.4400"
+     },
+     "yes_ask": {
+      "close_dollars": "0.4900",
+      "high_dollars": "0.5200",
+      "low_dollars": "0.4800",
+      "open_dollars": "0.5000"
+     }
+    },
+    {
+     "end_period_ts": 1797757200,
+     "yes_bid": {
+      "close_dollars": "0.3800",
+      "high_dollars": "0.3800",
+      "low_dollars": "0.3800",
+      "open_dollars": "0.3800"
+     },
+     "yes_ask": {
+      "close_dollars": "0.4900",
+      "high_dollars": "0.4900",
+      "low_dollars": "0.4900",
+      "open_dollars": "0.4900"
+     }
+    },
+    {
+     "end_period_ts": 1798088400,
+     "yes_bid": {
+      "close_dollars": "0.4900",
+      "high_dollars": "0.8100",
+      "low_dollars": "0.4100",
+      "open_dollars": "0.4200"
+     },
+     "yes_ask": {
+      "close_dollars": "0.5000",
+      "high_dollars": "0.8200",
+      "low_dollars": "0.4200",
+      "open_dollars": "0.4300"
+     }
+    },
+    {
+     "end_period_ts": 1798092000,
+     "yes_bid": {
+      "close_dollars": "0.9300",
+      "high_dollars": "0.9600",
+      "low_dollars": "0.4400",
+      "open_dollars": "0.4900"
+     },
+     "yes_ask": {
+      "close_dollars": "0.9400",
+      "high_dollars": "0.9700",
+      "low_dollars": "0.4500",
+      "open_dollars": "0.5000"
+     }
+    },
+    {
+     "end_period_ts": 1798095600,
+     "yes_bid": {
+      "close_dollars": "0.0000",
+      "high_dollars": "0.9900",
+      "low_dollars": "0.0000",
+      "open_dollars": "0.9300"
+     },
+     "yes_ask": {
+      "close_dollars": "1.0000",
+      "high_dollars": "1.0000",
+      "low_dollars": "0.8000",
+      "open_dollars": "0.9400"
+     }
+    }
+   ],
+   "market_ticker": "KXNBAGAME-26DEC23GSWLAC-LAC"
+  },
+  {
+   "candlesticks": [
+    {
+     "end_period_ts": 1797753600,
+     "yes_bid": {
+      "close_dollars": "0.4700",
+      "high_dollars": "0.5200",
+      "low_dollars": "0.4600",
+      "open_dollars": "0.5000"
+     },
+     "yes_ask": {
+      "close_dollars": "0.6000",
+      "high_dollars": "0.6100",
+      "low_dollars": "0.5300",
+      "open_dollars": "0.5300"
+     }
+    },
+    {
+     "end_period_ts": 1797757200,
+     "yes_bid": {
+      "close_dollars": "0.5100",
+      "high_dollars": "0.5300",
+      "low_dollars": "0.4600",
+      "open_dollars": "0.4700"
+     },
+     "yes_ask": {
+      "close_dollars": "0.6100",
+      "high_dollars": "0.6100",
+      "low_dollars": "0.5800",
+      "open_dollars": "0.6000"
+     }
+    },
+    {
+     "end_period_ts": 1798088400,
+     "yes_bid": {
+      "close_dollars": "0.5000",
+      "high_dollars": "0.5800",
+      "low_dollars": "0.1800",
+      "open_dollars": "0.5700"
+     },
+     "yes_ask": {
+      "close_dollars": "0.5100",
+      "high_dollars": "0.5900",
+      "low_dollars": "0.1900",
+      "open_dollars": "0.5800"
+     }
+    },
+    {
+     "end_period_ts": 1798092000,
+     "yes_bid": {
+      "close_dollars": "0.0600",
+      "high_dollars": "0.5500",
+      "low_dollars": "0.0300",
+      "open_dollars": "0.5000"
+     },
+     "yes_ask": {
+      "close_dollars": "0.0700",
+      "high_dollars": "0.5700",
+      "low_dollars": "0.0400",
+      "open_dollars": "0.5100"
+     }
+    },
+    {
+     "end_period_ts": 1798095600,
+     "yes_bid": {
+      "close_dollars": "0.0000",
+      "high_dollars": "0.1900",
+      "low_dollars": "0.0000",
+      "open_dollars": "0.0600"
+     },
+     "yes_ask": {
+      "close_dollars": "1.0000",
+      "high_dollars": "1.0000",
+      "low_dollars": "0.0100",
+      "open_dollars": "0.0700"
+     }
+    }
+   ],
+   "market_ticker": "KXNBAGAME-26DEC23GSWLAC-GSW"
+  }
+ ]
+}

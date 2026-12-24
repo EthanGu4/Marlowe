@@ -26,15 +26,31 @@ def _decimal_text(value: Fraction) -> str:
     return str(decimal.quantize(Decimal("0.000001")))
 
 
-def upsert_markets(
-    connection: duckdb.DuckDBPyConnection, markets: Iterable[Market], seen_ts: datetime
-) -> int:
-    """Insert new markets and refresh existing ones; return how many rows were written.
+MARKET_SCHEMA: dict[str, pl.DataType] = {
+    "id": pl.String(),
+    "venue": pl.String(),
+    "event_id": pl.String(),
+    "event_title": pl.String(),
+    "question": pl.String(),
+    "rules_text": pl.String(),
+    "rules_hash": pl.String(),
+    "category": pl.String(),
+    "close_ts": pl.Datetime("us"),
+    "status": pl.String(),
+    "result": pl.String(),
+    "fee_rate": pl.String(),
+    "outcome_label": pl.String(),
+    "exclusive_event": pl.Boolean(),
+    "strike_type": pl.String(),
+    "floor_strike": pl.Float64(),
+    "cap_strike": pl.Float64(),
+    "underlying": pl.String(),
+}
 
-    ``first_seen_ts`` is set only on insert, so it records when Marlowe first saw a listing.
-    """
-    stored_ts = to_storage(seen_ts)
-    frame = pl.DataFrame(
+
+def market_frame(markets: Iterable[Market]) -> pl.DataFrame:
+    """Markets as rows with the markets table's columns (fee rate as exact decimal text)."""
+    return pl.DataFrame(
         [
             {
                 "id": market.id,
@@ -58,27 +74,19 @@ def upsert_markets(
             }
             for market in markets
         ],
-        schema={
-            "id": pl.String,
-            "venue": pl.String,
-            "event_id": pl.String,
-            "event_title": pl.String,
-            "question": pl.String,
-            "rules_text": pl.String,
-            "rules_hash": pl.String,
-            "category": pl.String,
-            "close_ts": pl.Datetime("us"),
-            "status": pl.String,
-            "result": pl.String,
-            "fee_rate": pl.String,
-            "outcome_label": pl.String,
-            "exclusive_event": pl.Boolean,
-            "strike_type": pl.String,
-            "floor_strike": pl.Float64,
-            "cap_strike": pl.Float64,
-            "underlying": pl.String,
-        },
+        schema=MARKET_SCHEMA,
     )
+
+
+def upsert_markets(
+    connection: duckdb.DuckDBPyConnection, markets: Iterable[Market], seen_ts: datetime
+) -> int:
+    """Insert new markets and refresh existing ones; return how many rows were written.
+
+    ``first_seen_ts`` is set only on insert, so it records when Marlowe first saw a listing.
+    """
+    stored_ts = to_storage(seen_ts)
+    frame = market_frame(markets)
     if frame.is_empty():
         return 0
     connection.register("incoming_markets", frame.to_arrow())

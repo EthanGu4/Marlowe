@@ -47,7 +47,7 @@ Python 3.12 with `uv` · `httpx` (async) · DuckDB + Parquet · Polars · Altair
 marlowe/
   config.py, money.py, clock.py, market_data.py, pipeline.py
   cli/           # scanner.py (scan, focus, check), research.py (candidates, label, relabel, report), local_model.py
-  ingest/        # kalshi.py, polymarket.py, snapshot.py, focus.py, results.py, http_client.py
+  ingest/        # kalshi.py, polymarket.py, snapshot.py, focus.py, results.py, kalshi_history.py, http_client.py
   store/         # schema.sql, research.sql, db.py, parquet.py, one module per table
   links/         # structural.py, verify.py, groups.py, labeled.py, embed.py, candidates.py
   labeling/      # the terminal labeler and relabeler
@@ -72,6 +72,7 @@ uv run mypy marlowe
 uv run marlowe scan            # broad scan: every market, every 5 min, then checks + paper desk
 uv run marlowe focus           # focused scan: linked markets only, every 30 s
 uv run marlowe coherence       # fair prices for every stored scan (the broad scan also prices new ones)
+uv run marlowe history         # settled-history dataset: settled Kalshi markets with hourly quotes
 uv run marlowe candidates | label | relabel TEXT | nli-label | report
 uv run streamlit run marlowe/app/main.py
 ```
@@ -86,6 +87,8 @@ The scanner runs from a separate worktree, `../Marlowe-scanner`, kept on `main`.
 - `links`: market_a, market_b, relation, source (`structural`, `human`, `model`), confidence, evidence, verified
 - `link_groups`: exclusive events of 3+ markets (for LP checks)
 - `violations`, `paper_trades`: mispricing episodes and the desk's simulated trades
+- `history/`: settled markets and their hourly bid and ask before close, one Parquet file per series (Kalshi)
+- `fair/`: the coherence engine's fair price and incoherence for every scan (Parquet by date)
 - research DB: `candidates`, `labels` (the answer key), `model_judgements`
 
 Schema changes go through `store/schema.sql` (or `research.sql`) and a migration function.

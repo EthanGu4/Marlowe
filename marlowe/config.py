@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     # The coherence engine prices the newest scans first after each broad scan, at most this
     # many per cycle, so a backlog never holds up the next scan; `marlowe coherence` does all.
     coherence_scans_per_cycle: int = Field(default=12, gt=0)
+    # The settled-history dataset (`marlowe history`): events that closed in the last
+    # history_days, at most history_events_per_series per series, with hourly quotes from at
+    # most history_window_days before each close. Small enough to download beside the scanners
+    # in a few hours; widen it once the evaluation shows what it needs.
+    history_days: int = Field(default=30, gt=0)
+    history_window_days: int = Field(default=14, gt=0, le=365)
+    history_events_per_series: int = Field(default=8, gt=0)
 
     # Market selection. Kalshi tags categories on series; Polymarket uses numeric tag ids
     # (1 = Sports, 2 = Politics, checked via GET /tags/slug/{slug} on 2026-12-21).
@@ -91,6 +98,8 @@ class Settings(BaseSettings):
     # up: 4 + 1 stays well under the 10 per second at which Kalshi started refusing.
     focus_kalshi_requests_per_second: float = Field(default=1.0, gt=0)
     focus_polymarket_requests_per_second: float = Field(default=2.0, gt=0)
+    # The history download adds a third Kalshi budget: 4 + 1 + 1 = 6 per second in all.
+    history_kalshi_requests_per_second: float = Field(default=1.0, gt=0)
 
     @property
     def database_path(self) -> Path:
@@ -126,6 +135,11 @@ class Settings(BaseSettings):
     def fair_dir(self) -> Path:
         """Root of the coherence engine's fair prices, one file per scan."""
         return self.data_dir / "fair"
+
+    @property
+    def history_dir(self) -> Path:
+        """Root of the settled-history dataset: markets and hourly quotes per series."""
+        return self.data_dir / "history"
 
     @property
     def focus_dir(self) -> Path:
