@@ -48,6 +48,7 @@ class KalshiMarket(BaseModel):
     floor_strike: float | None = None
     cap_strike: float | None = None
     custom_strike: dict[str, str] | None = None  # e.g. {"football_player": "<id>"}
+    open_time: str | None = None
 
 
 class KalshiEvent(BaseModel):
@@ -61,3 +62,26 @@ class KalshiEvent(BaseModel):
 class KalshiEventsPage(BaseModel):
     events: list[KalshiEvent]
     cursor: str
+
+
+class KalshiCandleSide(BaseModel):
+    """One side of the book over an hour; only the price at the hour's close is used."""
+
+    close_dollars: str | None = None
+
+
+class KalshiCandle(BaseModel):
+    """An hourly candle from ``GET /markets/candlesticks``; ``end_period_ts`` is Unix seconds."""
+
+    end_period_ts: int
+    yes_bid: KalshiCandleSide | None = None
+    yes_ask: KalshiCandleSide | None = None
+
+
+class KalshiMarketCandles(BaseModel):
+    market_ticker: str
+    candlesticks: list[KalshiCandle] = []
+
+
+class KalshiCandlesPage(BaseModel):
+    markets: list[KalshiMarketCandles] = []

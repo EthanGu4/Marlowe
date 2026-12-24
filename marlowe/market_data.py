@@ -101,3 +101,17 @@ class Snapshot:
     no_bid: PriceLevel | None
     no_ask: PriceLevel | None
     volume: MicroShares | None
+
+
+@dataclass(frozen=True)
+class HistoryQuote:
+    """A settled market's Yes bid and ask at one past moment, from the venue's own history.
+
+    Sizes are not part of the venues' history, so these quotes score forecasts only; they
+    never price a trade. None means that side of the book was empty.
+    """
+
+    market_id: str
+    ts: datetime
+    bid: Micros | None
+    ask: Micros | None
