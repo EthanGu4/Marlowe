@@ -7,6 +7,7 @@ license = "MIT"
 authors = [{ name = "Ethan Gu" }]
 requires-python = ">=3.12"
 dependencies = [
+    "cvxpy>=1.10.0",
     "duckdb>=2.0.1",
     "httpx>=0.29.0",
     "numpy>=2.5.5",
@@ -49,6 +50,13 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "N", "RUF", "DTZ", "LOG", "G", "
 python_version = "3.12"
 strict = true
 packages = ["marlowe"]
+
+[[tool.mypy.overrides]]
+# cvxpy's partial type information is wrong in places (cp.sum, Problem.solve), so it is
+# read as untyped; only graph/coherence.py calls it.
+module = ["cvxpy", "cvxpy.*"]
+follow_imports = "skip"
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # scipy ships no type information; only checks/lp_groups.py calls it (linprog).
