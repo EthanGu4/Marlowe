@@ -10,6 +10,8 @@ import typer
 from marlowe.cli import app, configure_logging
 from marlowe.clock import utc_now
 from marlowe.config import Settings, get_settings
+from marlowe.graph.build import build_graph
+from marlowe.graph.history import update_fair_prices
 from marlowe.ingest.http_client import JsonClient
 from marlowe.ingest.kalshi import KalshiSource
 from marlowe.ingest.polymarket import PolymarketSource
@@ -20,7 +22,8 @@ from marlowe.money import parse_dollars, parse_shares
 from marlowe.pipeline import StructuralLinks, check_new_scans, refresh_labeled_links
 from marlowe.store.db import connect
 from marlowe.store.desk import markets_awaiting_results
-from marlowe.store.markets import export_markets, record_results
+from marlowe.store.labeled_links import read_labeled_links
+from marlowe.store.markets import export_markets, load_markets, record_results
 from marlowe.store.reports import ReportPaths, export_reports
 
 logger = logging.getLogger("marlowe")
@@ -41,7 +44,7 @@ def http_client(settings: Settings, base_url: str, requests_per_second: float) -
 def _run_checks(
     connection: duckdb.DuckDBPyConnection, settings: Settings, links: StructuralLinks
 ) -> None:
-    """Export the markets table, refresh structural links, then check every unchecked scan."""
+    """Export markets, refresh links, check every unchecked scan, then price the newest scans."""
     export_markets(connection, settings.markets_export_path)
     check_new_scans(
         connection,
@@ -52,6 +55,12 @@ def _run_checks(
         min_size=parse_shares(str(settings.flag_min_shares)),
     )
     export_reports(connection, ReportPaths.under(settings.reports_dir))
+    graph = build_graph(
+        load_markets(connection, active_only=True), read_labeled_links(settings.labeled_links_path)
+    )
+    update_fair_prices(
+        graph, settings.snapshots_dir, settings.fair_dir, limit=settings.coherence_scans_per_cycle
+    )
 
 
 async def _record_results(

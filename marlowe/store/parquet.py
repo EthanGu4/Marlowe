@@ -4,7 +4,7 @@ Snapshots are append-only and large, so they live outside DuckDB; DuckDB reads t
 through the ``snapshots`` view. Prices are micro-dollars and sizes micro-shares (Int64).
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -128,6 +128,15 @@ def snapshot_from_row(row: dict[str, Any]) -> Snapshot:
     )
 
 
-def read_snapshots(paths: Sequence[Path]) -> list[Snapshot]:
-    """Load snapshot files back into records."""
-    return [snapshot_from_row(row) for row in read_snapshot_frame(paths).iter_rows(named=True)]
+def read_snapshots(
+    paths: Sequence[Path], market_ids: Collection[str] | None = None
+) -> list[Snapshot]:
+    """Load snapshot files back into records, only for ``market_ids`` if given.
+
+    Filtering happens on the table, before any record is built, so reading a few hundred
+    markets out of a scan of 130,000 costs little more than the file read.
+    """
+    frame = read_snapshot_frame(paths)
+    if market_ids is not None:
+        frame = frame.filter(pl.col("market_id").is_in(list(market_ids)))
+    return [snapshot_from_row(row) for row in frame.iter_rows(named=True)]

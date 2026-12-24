@@ -50,6 +50,13 @@ from marlowe.graph.prices import EDGE, QuotedRange
 logger = logging.getLogger(__name__)
 
 FEASIBILITY_TOLERANCE = 1e-6  # a solution may break a constraint by at most this much
+# Tried in order until one proves optimality. Tolerances of 1e-7 are a thousand times finer
+# than the finest tick (0.01c, 1e-4); tighter ones only made the fallbacks stall.
+SOLVERS: tuple[tuple[str, dict[str, object]], ...] = (
+    ("CLARABEL", {}),
+    ("CLARABEL", {"tol_gap_abs": 1e-7, "tol_gap_rel": 1e-7, "tol_feas": 1e-7, "max_iter": 500}),
+    ("SCS", {"eps": 1e-7, "max_iters": 20_000}),
+)
 # Interior-point answers land a hair from the exact optimum; incoherence below this is
 # round-off (about 0.001c of price), reported as exactly coherent.
 INCOHERENCE_FLOOR = 1e-8
@@ -142,16 +149,21 @@ def _kl(q: cp.Expression, r: cp.Expression | np.ndarray) -> cp.Expression:
 
 
 def _solve(problem: cp.Problem, size: int) -> float | None:
-    """Solve and return the optimal value; None (logged) unless the solver proves optimality."""
-    try:
-        problem.solve(solver=cp.CLARABEL)
-    except cp.error.SolverError:
-        logger.exception("Coherence solve failed on %d markets", size)
-        return None
-    if problem.status != cp.OPTIMAL:
-        logger.warning("Coherence solve on %d markets ended %s", size, problem.status)
-        return None
-    return float(problem.value)
+    """Solve and return the optimal value; None (logged) unless a solver proves optimality.
+
+    Clarabel first, then Clarabel with looser tolerances; on the rare scan where both lose
+    precision, SCS (a first-order conic solver, slower to converge but harder to derail)
+    gets a last try, capped so a stubborn scan costs seconds, not minutes.
+    """
+    for solver, options in SOLVERS:
+        try:
+            problem.solve(solver=solver, **options)
+        except cp.error.SolverError:
+            continue
+        if problem.status == cp.OPTIMAL:
+            return float(problem.value)
+    logger.warning("Coherence solve on %d markets failed (%s)", size, problem.status)
+    return None
 
 
 def solve_fair_prices(

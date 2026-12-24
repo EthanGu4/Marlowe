@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     focus_interval_seconds: float = Field(default=30.0, gt=0)
     focus_flush_seconds: float = Field(default=600.0, gt=0)
     focus_refresh_seconds: float = Field(default=3600.0, gt=0)
+    # The coherence engine prices the newest scans first after each broad scan, at most this
+    # many per cycle, so a backlog never holds up the next scan; `marlowe coherence` does all.
+    coherence_scans_per_cycle: int = Field(default=12, gt=0)
 
     # Market selection. Kalshi tags categories on series; Polymarket uses numeric tag ids
     # (1 = Sports, 2 = Politics, checked via GET /tags/slug/{slug} on 2026-12-21).
@@ -118,6 +121,11 @@ class Settings(BaseSettings):
     def reports_dir(self) -> Path:
         """Parquet exports of violations and paper trades, for the dashboard."""
         return self.data_dir / "reports"
+
+    @property
+    def fair_dir(self) -> Path:
+        """Root of the coherence engine's fair prices, one file per scan."""
+        return self.data_dir / "fair"
 
     @property
     def focus_dir(self) -> Path:

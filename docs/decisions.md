@@ -385,3 +385,41 @@ January 2028. Real cross-venue disagreement, but long-dated gaps pay less than c
   scan priced 1,565 of them in 11 seconds. The list is rebuilt whenever the markets export
   changes; Polymarket lookups for markets already known are not redone until the hourly
   refresh. Expect very roughly 100 MB of focused data a day.
+
+## 2026-12-24: The coherence engine
+
+- **What it computes.** Each quote is read as a range: the market's probability lies between
+  its bid and its ask (a missing bid counts as 0, a missing ask as 1). The links are linear
+  constraints: A implies B is q_A <= q_B, A excludes B is q_A + q_B <= 1, an exclusive group is
+  sum q <= 1, equivalent is implies both ways. The engine finds the probabilities q that obey
+  every link and leave the quoted ranges least, measured by KL divergence, which treats a move
+  from 1c to 2c as bigger than one from 50c to 51c.
+- **Two stages.** Stage 1 minimises the KL from the ranges; its optimum is the
+  **incoherence**, zero whenever some coherent q fits inside every quote. Above zero, by
+  Farkas' lemma, the quotes allow a bundle that pays at least its cost in every outcome the
+  links allow: an arbitrage before fees. Stage 2 keeps that coherence (each market may sit
+  only between its range and its stage 1 value) and takes the answer nearest the midpoints,
+  so every market gets one fair price.
+- **Why KL from the range, not from the midpoint.** The first trial pulled everything toward
+  the midpoints, and on one scan dragged an NHL favourite from 54c to 32c to satisfy links to
+  thin markets with wide spreads. Measured from the range, a wide spread costs nothing to move
+  within, so thin markets give way and tight ones hold: the favourite stayed at 53.9c.
+- **Solver.** cvxpy with Clarabel (an interior-point conic solver that proves optimality),
+  then Clarabel with looser tolerances, then SCS. Only a proven optimum is accepted, and the
+  answer is checked against every link (at most 1e-6 broken). Tolerances are 1e-7, a thousand
+  times finer than the finest tick (0.01c), and the first backfill, at 1e-9, spent 4 minutes each on two scans and still failed.
+  Quotes are clipped to [0.0001, 0.9999] so the logarithms stay finite.
+- **The graph** is the focus list's markets (linked markets and the rest of their events),
+  their structural links and groups, and the hand-labeled links: 1,605 markets and 452
+  constraints on 2026-12-24. Links are facts about the rules, so today's graph is used for
+  every past scan; each scan is priced from its own quotes only.
+- **First results, 138 broad scans (2026-12-22 to 24), 92 seconds in all.** About 993 markets
+  are priced per scan. The median market does not move (a coherent point lies inside its
+  quote); the 95th percentile moves 3.6c from its midpoint, mostly inside its spread. About 52
+  markets a scan sit outside their quotes, in about 10 incoherent components. The largest
+  persistent tensions are cross-venue twins: Mike Waltz leaving as press secretary (Kalshi
+  and Polymarket each pushed about 2c outside their quotes in all 138 scans) and Howard
+  Lutnick leaving the administration (about 1.6c). These are the long-dated gaps the paper
+  desk already found, now seen as a whole graph.
+- Fair prices are stored per scan in `data/fair/date=.../HHMMSS-fair.parquet`. The broad scan
+  prices its 12 newest unpriced scans each cycle; `marlowe coherence` backfills all of them.
