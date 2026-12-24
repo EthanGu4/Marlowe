@@ -1,59 +1,65 @@
 ## What this project is
 
-**Marlowe** (package `marlowe`) scans Kalshi and Polymarket for **logically linked markets**, checks whether their prices break the rule the link implies, and measures which mispricings could really have been traded after fees. Named after Philip Marlowe, the detective who connects clues nobody else links up.
+**Marlowe** (package `marlowe`) builds a **market graph** across Kalshi and Polymarket. Markets are the nodes. Logical links between them are the edges: `implies`, `excludes`, `equivalent`, each verified against both markets' resolution rules. Marlowe then uses the graph to answer three questions, each with a measured, out-of-sample result. Named after Philip Marlowe, the detective who connects clues nobody else links up.
 
-Example: "Team X wins the title" implies "Team X reaches the final", so P(title) <= P(final). If title Yes is 30c and final Yes is 25c, buying final Yes (25c) + title No (70c) costs 95c and pays at least $1 in every outcome.
+1. **Can a free model find the links?** A small cross-encoder is fine-tuned on links the venues define themselves (weak supervision) and scored on hand-labeled cross-venue pairs, against a zero-shot baseline.
+2. **Does combining linked markets give better prices?** The **coherence engine** projects all live prices onto the nearest logically consistent set of probabilities. That gives a fair price and an incoherence score for every market. Test: does the fair price beat the market's own price at predicting settlement (Brier score) and the next move?
+3. **How does information spread between venues?** On hand-verified twins, which venue leads price discovery, by how many minutes, and is the lag tradable after fees?
 
-The goal is a **measured study**, not profit: how much linked mispricing exists, how much survives fees and real size, how long it lasts, and why. It is a portfolio project for ML and quant recruiting, so correctness, honest evaluation and readable code matter more than features.
+Example link: "Team X wins the title" implies "Team X reaches the final", so P(title) <= P(final). If title Yes is 30c and final Yes is 25c, buying final Yes (25c) + title No (70c) costs 95c and pays at least $1 in every outcome.
 
-**Where the edge is:** not speed. Bots own same-market sums, identical cross-venue questions and big markets. Marlowe targets thin markets, slow long-dated markets, links that need reading the rules, groups of 3+ markets (LP), thin markets lagging after news, and new listings.
+It is a portfolio project for ML and quant recruiting, so correctness, honest evaluation and readable code matter more than features. A result of "no tradable edge" is fine if it is measured properly.
+
+**Findings so far (`docs/decisions.md`):** links inside one venue are priced efficiently, with fees absorbing every gap. Cross-venue twins do disagree by more than fees, but the gaps found so far are long-dated (2027–28), so they return less than cash. Mislabeled pairs produced the biggest fake edges.
 
 ## Hard rules
 
 1. **No real trading.** Read public data and simulate trades only. No order placement or account credentials unless I explicitly ask.
-2. **No secrets in the repo.** Keys come from `.env` (git-ignored); never log them.
-3. **Respect rate limits:** backoff with jitter, caching, batch endpoints.
-4. **Executable prices only:** asks for buys, plus the size available. Never last trade or midpoint.
-5. **Fees on every leg,** all in `checks/fees.py` with source URL and date checked. Kalshi general taker fee: `ceil_to_cent(0.07 * C * P * (1 - P))`. Polymarket fees vary by market and venue.
-6. **A link is real only if the resolution rules agree.** Unverified links never reach the paper desk.
-7. **No lookahead.** The paper desk enters one snapshot after detection, at the prices then.
-8. **UTC everywhere;** money in integer micro-dollars and sizes in integer micro-shares (`money.py`), rounded exactly as the venue does. Both venues quote below a cent; see `docs/decisions.md`.
+2. **Free software only.** Open-weights models run locally; no paid APIs unless I explicitly ask. No secrets in the repo; anything private comes from `.env` (git-ignored) and is never logged.
+3. **Respect rate limits:** backoff with jitter, caching, batch endpoints. The broad and focused scanners share each venue's budget.
+4. **Executable prices only:** asks for buys, plus the size available. Never last trade or midpoint for trading decisions. Models may use midpoints as features, but never as entry prices.
+5. **Fees on every leg,** all in `checks/fees.py` with source URL and date checked. Kalshi taker fee: `0.07 * C * P * (1 - P)` rounded up to $0.000001. Polymarket fees vary by market.
+6. **A link is real only if the resolution rules agree.** Only verified links enter the graph that prices are projected onto, and only those reach the paper desk.
+7. **No lookahead.** The paper desk enters one snapshot after detection, at the prices then. Models train only on data from before the period they are tested on.
+8. **Honest evaluation:** split by time (walk-forward) and by event; group error ranges by event; correct for testing many pairs at once; report the baseline beside every model.
+9. **UTC everywhere;** money in integer micro-dollars and sizes in integer micro-shares (`money.py`), rounded exactly as the venue does. Both venues quote below a cent; see `docs/decisions.md`.
 
 ## Code quality
 
 Write clean, readable code someone can understand on first read; a recruiter will look at this repo.
 
-- **Structure:** one clear responsibility per module and per file. Group by feature (`ingest/`, `links/`, `checks/`...), not by type. No `utils.py` dumping grounds; if a helper is shared, give it a named module. Keep files under ~300 lines; split when they grow.
-- **Functions:** small, single-purpose, descriptive names (`compute_net_edge`, not `calc2`). Prefer pure functions for all pricing math; keep I/O (APIs, database) at the edges.
+- **Structure:** one clear responsibility per module and per file. Group by feature (`ingest/`, `links/`, `graph/`...), not by type. No `utils.py` dumping grounds; if a helper is shared, give it a named module. Keep files under ~300 lines; split when they grow.
+- **Functions:** small, single-purpose, descriptive names (`compute_net_edge`, not `calc2`). Prefer pure functions for pricing math and models; keep I/O (APIs, database) at the edges.
 - **Types:** type hints everywhere; Pydantic models or dataclasses for data passed between modules, not loose dicts.
-- **Naming:** full words, domain terms used consistently (`market`, `link`, `violation`, `edge`, `leg`).
+- **Naming:** full words, domain terms used consistently (`market`, `link`, `graph`, `violation`, `edge`, `leg`, `fair price`).
 - **Comments:** docstrings on public functions saying what and why; comment the reasoning behind math, not obvious lines.
-- **Config:** settings (intervals, buffers, categories) in one `config.py` loaded from env, never magic numbers scattered around.
+- **Config:** settings (intervals, buffers, categories, model names) in one `config.py` loaded from env, never magic numbers scattered around.
 - **Errors and logs:** handle API and parse failures explicitly; use `logging`, not `print`.
 - **No dead code,** commented-out blocks or unused imports. Run ruff and mypy before calling anything done.
 
 ## Tech stack
 
-Python 3.12 with `uv` · `httpx` (async) · DuckDB + Parquet · Polars + matplotlib · `sentence-transformers` · LLM API with Pydantic-validated JSON output · numpy + `scipy.optimize.linprog` · Streamlit dashboard · Typer CLI · pytest + hypothesis · ruff · mypy. Runs 24/7 on a small VPS. Justify any new dependency.
+Python 3.12 with `uv` · `httpx` (async) · DuckDB + Parquet · Polars · Altair + Streamlit dashboard · `sentence-transformers` (embeddings, cross-encoders, fine-tuning on CPU via PyTorch) · numpy + scipy (`linprog` for bundles, `optimize` for the coherence projection) · Typer CLI · pytest + hypothesis · ruff · mypy. Runs locally on a laptop (no NVIDIA GPU: models must train on CPU). Justify any new dependency.
 
 ## Repository layout
 
 ```
 marlowe/
-  config.py
-  cli.py         # marlowe scan | label | check | report
-  ingest/        # kalshi.py, polymarket.py, snapshot.py
-  store/         # schema.sql, db.py, parquet.py
-  links/         # structural.py, embed.py, candidates.py, llm_label.py, verify.py
+  config.py, money.py, clock.py, market_data.py, pipeline.py
+  cli/           # scanner.py (scan, focus, check), research.py (candidates, label, relabel, report), local_model.py
+  ingest/        # kalshi.py, polymarket.py, snapshot.py, focus.py, results.py, http_client.py
+  store/         # schema.sql, research.sql, db.py, parquet.py, one module per table
+  links/         # structural.py, verify.py, groups.py, labeled.py, embed.py, candidates.py
+  labeling/      # the terminal labeler and relabeler
   checks/        # fees.py, pairs.py, lp_groups.py, violations.py
+  graph/         # the market graph and coherence engine (planned)
+  ml/            # nli.py (zero-shot baseline); fine-tuned classifier, temporal model (planned)
   desk/          # paper trades, settlement, returns
-  evaluate/      # funnel, lifetimes, finder precision, charts
-  ml/            # extensions: NLI classifier, persistence model
+  evaluate/      # funnel, finder precision, model scoring
   app/           # streamlit dashboard
 tests/           # mirrors marlowe/ (tests/checks/test_pairs.py, ...)
-data/            # local DB + parquet (git-ignored)
-notebooks/       # exploration only, never imported
-docs/            # writeup, decisions, charts
+data/            # local DBs + parquet (git-ignored)
+docs/            # decisions, writeup, charts
 ```
 
 ## Commands
@@ -63,55 +69,61 @@ uv sync
 uv run pytest
 uv run ruff check . && uv run ruff format .
 uv run mypy marlowe
-uv run marlowe scan | label | check | report
+uv run marlowe scan            # broad scan: every market, every 5 min, then checks + paper desk
+uv run marlowe focus           # focused scan: linked markets only, every 30 s
+uv run marlowe candidates | label | relabel TEXT | nli-label | report
 uv run streamlit run marlowe/app/main.py
 ```
 
-## Data model (DuckDB)
+The scanner runs from a separate worktree, `../Marlowe-scanner`, kept on `main`. Never run live scans from the development folder alongside it, and never open its database while it runs (DuckDB allows one writer): copy the data to a scratch folder to analyse it.
+
+## Data model
 
 - `markets`: id, venue, event, question, rules_text, rules_hash, category, close_ts, result
-- `snapshots`: market_id, ts, yes/no bid and ask, ask sizes, volume (Parquet by date)
-- `links`: market_a, market_b, relation (`implies`, `excludes`, `equivalent`, `complete_set`, `ladder`), source (`structural`, `llm`, `model`, `human`), confidence, evidence, verified
-- `link_groups`: market_ids, outcome matrix (for LP checks)
-- `llm_cache`: pair key + both rules hashes + model -> response
-- `violations`: link or group, first/last seen, max gross and net edge, tradable size
-- `paper_trades`: legs, cost, fees, guaranteed min payout, settled payout
-- `labels`: hand labels, the answer key for the link finder
+- `snapshots`: market_id, ts, yes/no bid and ask with sizes (Parquet by date, broad scan)
+- `focus_snapshots`: the same, every 30 s for linked markets only (Parquet by date)
+- `links`: market_a, market_b, relation, source (`structural`, `human`, `model`), confidence, evidence, verified
+- `link_groups`: exclusive events of 3+ markets (for LP checks)
+- `violations`, `paper_trades`: mispricing episodes and the desk's simulated trades
+- research DB: `candidates`, `labels` (the answer key), `model_judgements`
 
-Schema changes go through `store/schema.sql` and a migration function.
+Schema changes go through `store/schema.sql` (or `research.sql`) and a migration function.
 
 ## Pipeline
 
-1. **Ingest** every 5 min: markets, rules, best bid/ask with sizes. Start with 1 to 2 categories.
-2. **Structural links:** same event, threshold and date ladders, complete sets. Build first.
-3. **Candidates:** embed question + rules; nearest neighbors filtered by close date and category.
-4. **LLM labeling:** both questions and full rules in; relation, direction, confidence and quoted evidence out. Cached.
-5. **Verification:** adversarial second prompt, date and source checks, human review before the paper desk.
-6. **Checks:** pairs in closed form (A implies B: `1 - ask_B_yes - ask_A_no - fees`); groups via LP `min c^T x s.t. A x >= 1, x >= 0`. Flag only above a 1c buffer and a minimum size.
-7. **Paper desk:** enter one snapshot late, hold to resolution, assert payout >= guaranteed minimum (if not, a link was wrong). Report return per day of locked capital.
-8. **Evaluation:** finder precision/recall; the funnel (all -> after fees -> with size -> still open); lifetimes; capturable dollars per week.
+1. **Broad scan** every 5 min: markets, rules, best bid/ask with sizes (Sports, Politics/Elections).
+2. **Focused scan** every 30 s: only markets in verified cross-venue links, for price discovery.
+3. **Links:** structural links from venue structure; candidates from embeddings; hand labels and model judgements decide cross-venue links.
+4. **Checks:** pairs in closed form (A implies B: `1 - ask_B_yes - ask_A_no - fees`); groups via LP `min c^T x s.t. A x >= 1, x >= 0`. Flag only above a 1c buffer and a minimum size.
+5. **Coherence engine:** project prices onto the consistent set defined by the graph; store fair prices and incoherence.
+6. **Paper desk:** enter one snapshot late, hold to resolution, settle against real results, assert payout >= guaranteed minimum (if not, a link was wrong).
+7. **Evaluation:** finder precision/recall; Brier scores of fair vs. market price; lead-lag and information share; funnel and return on locked capital.
 
 ## Testing priorities
 
-- Property tests: every flagged bundle pays >= $1 in every outcome; fees match the venue's worked examples.
-- LP: hand-computed small cases; consistent prices are never flagged.
-- Paper desk: no-lookahead test.
-- LLM calls mocked; recorded API fixtures, no live network in tests.
-
-## ML extensions (after the core works)
-
-1. Link classifier as NLI: fine-tune a small model (e.g. DeBERTa-v3); compare zero-shot vs. LLM vs. fine-tuned on precision, recall, cost and speed. Split by event.
-2. Release the labeled pairs as a Hugging Face dataset.
-3. Persistence model: will a violation stay open N minutes? Time-based split.
+- Property tests: every flagged bundle pays >= $1 in every outcome; fees match the venue's worked examples; projected prices satisfy every link.
+- LP and projection: hand-computed small cases; consistent prices are left unchanged.
+- Paper desk and models: no-lookahead tests.
+- Recorded API fixtures; no live network and no model downloads in tests (fake models).
 
 ## Roadmap
 
-Week 1 pipeline running 24/7 · Week 2 structural links + pair checks · Week 3 LLM link finder + 200 hand labels · Weeks 4 to 5 LP, paper desk, evaluation, dashboard, writeup · Then ML extensions.
+**Core**
+1. Focused scanner.
+2. Coherence engine on today's graph.
+3. Settled-history dataset (price history and results of resolved markets).
+4. Coherence evaluation (Brier, next-move prediction).
+5. Weak-supervision link classifier vs. the zero-shot baseline.
+6. Price discovery and lead-lag on 2–4 weeks of focused data.
+7. Temporal graph model of how moves spread.
+8. Strategy tests on the paper desk; dashboard views; writeup.
+
+**Stretch:** active learning for labels · local open LLM baseline (Ollama) · Polymarket team-named sports markets · calibration (longshot bias) study · Hugging Face dataset of labeled pairs · VPS deployment · persistence model.
 
 ## How to work with me
 
-- I want to **understand** the code. For pricing math, the LP and the paper desk, explain the reasoning alongside the code.
-- Small, reviewable changes; run tests, ruff and mypy before saying it's done.
-- If unsure about a link, fee or API behavior, say so and cite the source.
+- I want to **understand** the code. For pricing math, the projection, the LP, the models and the paper desk, explain the reasoning alongside the code.
+- Small, reviewable changes on their own branches; run tests, ruff and mypy before saying it's done.
+- If unsure about a link, fee, model or API behavior, say so and cite the source.
 - If a result looks too good, suspect a bug first.
 - Record decisions and findings in `docs/` as we go.
