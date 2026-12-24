@@ -22,6 +22,11 @@ class Settings(BaseSettings):
 
     # Scanning
     scan_interval_seconds: int = Field(default=300, gt=0)
+    # The focused scan of linked markets: polled often, written in buffered files, and its
+    # Polymarket token lookups redone hourly so closed markets drop out.
+    focus_interval_seconds: float = Field(default=30.0, gt=0)
+    focus_flush_seconds: float = Field(default=600.0, gt=0)
+    focus_refresh_seconds: float = Field(default=3600.0, gt=0)
 
     # Market selection. Kalshi tags categories on series; Polymarket uses numeric tag ids
     # (1 = Sports, 2 = Politics, checked via GET /tags/slug/{slug} on 2026-12-21).
@@ -79,6 +84,10 @@ class Settings(BaseSettings):
     # Kalshi answered HTTP 429 at 10 requests/second unauthenticated; 4 ran clean overnight.
     kalshi_requests_per_second: float = Field(default=4.0, gt=0)
     polymarket_requests_per_second: float = Field(default=20.0, gt=0)
+    # The focused scan runs as its own process beside the broad scan, so the two budgets add
+    # up: 4 + 1 stays well under the 10 per second at which Kalshi started refusing.
+    focus_kalshi_requests_per_second: float = Field(default=1.0, gt=0)
+    focus_polymarket_requests_per_second: float = Field(default=2.0, gt=0)
 
     @property
     def database_path(self) -> Path:
@@ -109,6 +118,11 @@ class Settings(BaseSettings):
     def reports_dir(self) -> Path:
         """Parquet exports of violations and paper trades, for the dashboard."""
         return self.data_dir / "reports"
+
+    @property
+    def focus_dir(self) -> Path:
+        """Root of the focused scan's date-partitioned Parquet files."""
+        return self.data_dir / "focus"
 
     @property
     def snapshots_dir(self) -> Path:

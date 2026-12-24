@@ -26,7 +26,8 @@ from marlowe.store.reports import ReportPaths, export_reports
 logger = logging.getLogger("marlowe")
 
 
-def _client(settings: Settings, base_url: str, requests_per_second: float) -> JsonClient:
+def http_client(settings: Settings, base_url: str, requests_per_second: float) -> JsonClient:
+    """A venue client with the shared timeout and retry settings."""
     return JsonClient(
         base_url,
         requests_per_second=requests_per_second,
@@ -69,15 +70,17 @@ async def _scan_forever(settings: Settings, once: bool) -> None:
     connection = connect(settings.database_path)
     async with AsyncExitStack() as stack:
         kalshi_client = await stack.enter_async_context(
-            _client(settings, settings.kalshi_base_url, settings.kalshi_requests_per_second)
+            http_client(settings, settings.kalshi_base_url, settings.kalshi_requests_per_second)
         )
         gamma = await stack.enter_async_context(
-            _client(
+            http_client(
                 settings, settings.polymarket_gamma_url, settings.polymarket_requests_per_second
             )
         )
         clob = await stack.enter_async_context(
-            _client(settings, settings.polymarket_clob_url, settings.polymarket_requests_per_second)
+            http_client(
+                settings, settings.polymarket_clob_url, settings.polymarket_requests_per_second
+            )
         )
         sources: list[MarketSource] = [
             KalshiSource(

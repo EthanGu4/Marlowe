@@ -1,7 +1,8 @@
 """Command-line entry point: ``marlowe <command>``.
 
-``scan`` and ``check`` own the market database (see ``scanner``). ``candidates``, ``label`` and
-``llm-label`` are research steps (see ``research``): they read the scanner's markets export and
+``scan`` and ``check`` own the market database (see ``scanner``); ``focus`` polls linked
+markets beside it without touching the database. ``candidates``, ``label``, ``relabel`` and
+``report`` are research steps (see ``research``): they read the scanner's markets export and
 write only the research database, so they run while the scanner keeps going.
 """
 
@@ -10,7 +11,7 @@ import time
 
 import typer
 
-app = typer.Typer(help="Find and measure mispricings between linked prediction markets.")
+app = typer.Typer(help="Build and study a graph of linked prediction markets.")
 logger = logging.getLogger("marlowe")
 
 
@@ -33,6 +34,6 @@ def configure_logging(level: str) -> None:
 
 
 # Imported for their side effect: each module registers its commands on ``app``.
-from marlowe.cli import local_model, research, scanner  # noqa: E402
+from marlowe.cli import focus, local_model, research, scanner  # noqa: E402
 
-__all__ = ["app", "configure_logging", "local_model", "research", "scanner"]
+__all__ = ["app", "configure_logging", "focus", "local_model", "research", "scanner"]
