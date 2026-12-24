@@ -363,3 +363,19 @@ January 2028. Real cross-venue disagreement, but long-dated gaps pay less than c
   was removed; it is in git history before this date. The zero-shot NLI model stays as the
   baseline for the trained classifier.
 - The Kalshi 0.07 taker coefficient was confirmed by hand on the official fee schedule.
+
+## 2026-12-24: The focused scan
+
+- `marlowe focus` polls only the markets in hand-verified links, every 30 seconds, so price
+  discovery can be measured at a finer grain than the broad scan's 5 minutes. On 2026-12-24
+  that is 273 markets (137 Kalshi, 136 Polymarket); one live scan priced 271 of them in about
+  6 seconds (one Kalshi game had closed and one Polymarket market had no book).
+- Kalshi: `GET /markets?tickers=a,b,...`, 100 per request. Polymarket: token ids from Gamma
+  `GET /markets?condition_ids=...` (looked up once, refreshed hourly), then `POST /books`.
+- **Gamma returns 20 markets per request unless given a `limit`**, whatever the number of ids:
+  the first live run priced only 60 of 136 Polymarket markets. Every lookup now names its limit.
+- It runs as its own process beside the broad scan and never opens the database: the market
+  list is the labeled links export, reread when the file changes, and snapshots go to
+  `data/focus/date=.../HHMMSS-focus.parquet`, buffered and written every 10 minutes and on exit
+  (about 144 files a day instead of 2,880). Its rate budgets (Kalshi 1/s, Polymarket 2/s) add
+  to the broad scan's (4/s and 20/s); Kalshi refused requests at 10/s.

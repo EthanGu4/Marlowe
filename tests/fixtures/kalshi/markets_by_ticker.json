@@ -1,0 +1,114 @@
+{
+  "markets": [
+    {
+      "can_close_early": true,
+      "close_time": "2030-01-01T18:58:00Z",
+      "created_time": "2023-10-23T20:55:51.333351Z",
+      "early_close_condition": "If a court makes a finding that satisfies the Payout Criterion, the market will close the first 10am ET that follows. If the FTC first announces that it has fully settled its claims against Amazon, the announcement date is the last trading day.",
+      "event_ticker": "AMAZONFTC-29DEC31",
+      "exchange_index": 0,
+      "expected_expiration_time": "2030-01-01T09:04:00Z",
+      "expiration_value": "",
+      "last_price_dollars": "0.4600",
+      "latest_expiration_time": "2030-01-02T04:59:00Z",
+      "market_type": "binary",
+      "no_ask_dollars": "0.6000",
+      "no_bid_dollars": "0.5400",
+      "no_sub_title": "Government wins",
+      "notional_value_dollars": "1.0000",
+      "open_interest_fp": "6730.03",
+      "open_time": "2023-10-23T21:00:00Z",
+      "previous_price_dollars": "0.4600",
+      "previous_yes_ask_dollars": "0.4600",
+      "previous_yes_bid_dollars": "0.3900",
+      "price_level_structure": "tapered_deci_cent",
+      "price_ranges": [
+        {
+          "end": "0.1000",
+          "start": "0.0000",
+          "step": "0.0010"
+        },
+        {
+          "end": "0.9000",
+          "start": "0.1000",
+          "step": "0.0100"
+        },
+        {
+          "end": "1.0000",
+          "start": "0.9000",
+          "step": "0.0010"
+        }
+      ],
+      "result": "",
+      "rules_primary": "If U.S. District Court for the Western District of Washington, or the reviewing court after a successful appeal, rules in the FTC's lawsuit against Amazon that Amazon has illegally maintained a monopoly after Issuance and by Dec 31, 2029 (ET), then the market resolves to Yes.",
+      "rules_secondary": "A finding by the reviewing court after a successful appeal also counts.",
+      "settlement_bounds_type": "default",
+      "settlement_timer_seconds": 600,
+      "status": "active",
+      "ticker": "AMAZONFTC-29DEC31",
+      "title": "Will a court find that Amazon has illegally maintained a monopoly?",
+      "updated_time": "2026-12-23T16:39:25.894672Z",
+      "volume_24h_fp": "0.00",
+      "volume_fp": "33641.81",
+      "yes_ask_dollars": "0.4600",
+      "yes_ask_size_fp": "26.05",
+      "yes_bid_dollars": "0.4000",
+      "yes_bid_size_fp": "6.25",
+      "yes_sub_title": "Government wins"
+    },
+    {
+      "can_close_early": true,
+      "close_time": "2029-02-01T15:00:00Z",
+      "created_time": "2026-05-15T18:09:17.487581Z",
+      "custom_strike": {
+        "Chamber of Congress": "House",
+        "Party": "Democratic",
+        "political_party": "57fa2293-3102-463b-9087-68cd9f6da0a6"
+      },
+      "event_ticker": "CONTROLH-2028",
+      "exchange_index": 0,
+      "expected_expiration_time": "2029-02-01T15:00:00Z",
+      "expiration_value": "",
+      "last_price_dollars": "0.8100",
+      "latest_expiration_time": "2029-02-01T15:00:00Z",
+      "market_type": "binary",
+      "no_ask_dollars": "0.1900",
+      "no_bid_dollars": "0.1800",
+      "no_sub_title": "Democratic party",
+      "notional_value_dollars": "1.0000",
+      "occurrence_datetime": "2029-02-01T15:00:00Z",
+      "open_interest_fp": "17610.91",
+      "open_time": "2026-05-15T21:00:00Z",
+      "previous_price_dollars": "0.8200",
+      "previous_yes_ask_dollars": "0.8200",
+      "previous_yes_bid_dollars": "0.8100",
+      "price_level_structure": "linear_cent",
+      "price_ranges": [
+        {
+          "end": "1.0000",
+          "start": "0.0000",
+          "step": "0.0100"
+        }
+      ],
+      "result": "",
+      "rules_primary": "If the Democratic party has won control of the House in 2028, then the market resolves to Yes.",
+      "rules_secondary": "This market may be determined early based on a consensus of media calls projecting control of the U.S. House. See full rules for details. Otherwise, victory will be determined by the party identification of the Speaker of the House on February 1, 2029.",
+      "settlement_bounds_type": "default",
+      "settlement_timer_seconds": 600,
+      "status": "active",
+      "strike_type": "custom",
+      "subtitle": "Democratic party",
+      "ticker": "CONTROLH-2028-D",
+      "title": "Will the Democratic party win the House in 2028?",
+      "updated_time": "2026-12-23T16:32:01.395722Z",
+      "volume_24h_fp": "1.23",
+      "volume_fp": "63919.93",
+      "yes_ask_dollars": "0.8200",
+      "yes_ask_size_fp": "4855.16",
+      "yes_bid_dollars": "0.8100",
+      "yes_bid_size_fp": "11599.77",
+      "yes_sub_title": "Democratic party"
+    }
+  ],
+  "cursor": ""
+}
