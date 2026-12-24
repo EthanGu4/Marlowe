@@ -350,3 +350,16 @@ January 2028. Real cross-venue disagreement, but long-dated gaps pay less than c
 - The desk then settles each trade once all its legs have a result, and logs an error if a
   payout falls below its guarantee, which would mean a link was wrong.
 - Until a held market closes this does nothing: today's 8 trades resolve in 2027 and 2028.
+
+## 2026-12-24: New direction, the market graph
+
+- The broad arbitrage scan answered its question: inside one venue, fees absorb every gap;
+  across venues, gaps beat fees but are long-dated and return less than cash. Scanning more
+  of the same will not change that.
+- The project now uses the links as a graph: a coherence engine (fair prices from every linked
+  market), a link classifier trained on venue-defined links, and a price-discovery study of
+  which venue leads. See the roadmap in `README.md`.
+- Free models only. The paid Claude labeling path (Message Batches, a $10 cap) never ran and
+  was removed; it is in git history before this date. The zero-shot NLI model stays as the
+  baseline for the trained classifier.
+- The Kalshi 0.07 taker coefficient was confirmed by hand on the official fee schedule.
