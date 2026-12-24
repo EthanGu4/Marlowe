@@ -1,6 +1,6 @@
-"""Small builders for graph tests: links, groups and quotes by market name."""
+"""Small builders for graph tests: links, groups and quoted ranges by market name."""
 
-from marlowe.graph.prices import QuotedProbability
+from marlowe.graph.prices import QuotedRange
 from marlowe.links.groups import GroupKind, LinkGroup, exclusive_outcomes
 from marlowe.links.link import Link, LinkSource, Relation
 
@@ -27,9 +27,11 @@ def exclusive_group(*markets: str) -> LinkGroup:
     )
 
 
-def quote(market: str, probability: float, weight: float = 1.0) -> QuotedProbability:
-    return QuotedProbability(market, probability, weight)
+def ranges(**quotes: tuple[float, float]) -> dict[str, QuotedRange]:
+    """Quoted (bid, ask) ranges by market name."""
+    return {market: QuotedRange(market, bid, ask) for market, (bid, ask) in quotes.items()}
 
 
-def quotes(**probabilities: float) -> dict[str, QuotedProbability]:
-    return {market: quote(market, p) for market, p in probabilities.items()}
+def points(**probabilities: float) -> dict[str, QuotedRange]:
+    """Quotes with no spread: each market names one probability."""
+    return ranges(**{market: (p, p) for market, p in probabilities.items()})

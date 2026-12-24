@@ -1,13 +1,13 @@
-"""What each market's quote says about its probability, and how much to trust it.
+"""What each market's quote says about its probability: a range, from its bid to its ask.
 
-The coherence engine needs one probability per market. The midpoint of the best Yes bid and
-ask is the usual estimate; it is a model input only, never a price anyone could trade at, so
-rule 4 (executable prices for trades) still holds wherever the paper desk is involved.
+A market quoted 40c bid, 45c ask says "the chance is somewhere between 40% and 45%": nobody
+will sell Yes below 45c or buy it above 40c. The coherence engine treats that whole range as
+the market's view and charges only for moving a probability outside it. That matters most
+for longshots, whose books are often one-sided (bid 1c, ask 5c): their midpoint, 3c,
+overstates a chance the market only commits to as "at most 5%".
 
-A tight spread means traders agree closely and the quote is hard to argue with; a wide one
-means the market barely knows. So each market's weight is ``1 / (spread + floor)``: a market
-quoted 49c/51c counts about seven times as much as one quoted 40c/60c. The floor stops a
-locked or crossed book from getting unbounded weight.
+A side with no orders says nothing, so a missing bid leaves the range open down to 0 and a
+missing ask leaves it open up to 1. Quotes are model inputs only, never trade prices.
 """
 
 from dataclasses import dataclass
@@ -15,23 +15,27 @@ from dataclasses import dataclass
 from marlowe.market_data import Snapshot
 from marlowe.money import SCALE
 
-SPREAD_FLOOR = 0.01  # dollars; one cent
-EDGE = 1e-6  # probabilities are kept strictly inside (0, 1), where the logit is finite
+EDGE = 1e-6  # probabilities are kept strictly inside (0, 1), where the KL divergence is finite
 
 
 @dataclass(frozen=True)
-class QuotedProbability:
+class QuotedRange:
+    """The probabilities a market's top of book allows, ``bid <= p <= ask``."""
+
     market_id: str
-    probability: float
-    weight: float
+    bid: float
+    ask: float
+
+    @property
+    def midpoint(self) -> float:
+        return (self.bid + self.ask) / 2
 
 
-def quoted_probability(snapshot: Snapshot) -> QuotedProbability | None:
-    """The Yes midpoint and its weight; None without both a Yes bid and a Yes ask."""
-    if snapshot.yes_bid is None or snapshot.yes_ask is None:
+def quoted_range(snapshot: Snapshot) -> QuotedRange | None:
+    """The Yes bid-to-ask range; None if the Yes book is empty on both sides."""
+    if snapshot.yes_bid is None and snapshot.yes_ask is None:
         return None
-    bid = snapshot.yes_bid.price / SCALE
-    ask = snapshot.yes_ask.price / SCALE
-    middle = min(max((bid + ask) / 2, EDGE), 1 - EDGE)
-    spread = max(ask - bid, 0.0)
-    return QuotedProbability(snapshot.market_id, middle, 1.0 / (spread + SPREAD_FLOOR))
+    bid = snapshot.yes_bid.price / SCALE if snapshot.yes_bid else 0.0
+    ask = snapshot.yes_ask.price / SCALE if snapshot.yes_ask else 1.0
+    low, high = sorted((bid, ask))  # a crossed book still bounds the price between the two
+    return QuotedRange(snapshot.market_id, max(low, EDGE), min(high, 1 - EDGE))
