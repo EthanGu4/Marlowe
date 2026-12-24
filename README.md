@@ -64,9 +64,10 @@ it:
   one scan later at that scan's asks, held to resolution, and settled against the venues'
   real results, with each payout checked against its guarantee (`paper_trades`).
 
-**The focused scan** polls only the markets in verified cross-venue links, often enough to
-measure which venue moves first. It writes `data/focus/date=YYYY-MM-DD/` and never opens the
-database, so it runs alongside the broad scan.
+**The focused scan** polls the markets in verified cross-venue links, plus the other markets
+of their events (about 1,600), often enough to measure which venue moves first. It writes
+`data/focus/date=YYYY-MM-DD/` and never opens the database, so it runs alongside the broad
+scan.
 
 To rerun the checks on their own and backfill any scans not yet checked, stop the broad scan
 and run `uv run marlowe check`.
