@@ -63,6 +63,10 @@ it:
 - runs **the paper desk**: every episode that cleared the 1c buffer at real size is entered
   one scan later at that scan's asks, held to resolution, and settled against the venues'
   real results, with each payout checked against its guarantee (`paper_trades`).
+- runs **the coherence engine** on the market graph (the focus list's markets, their
+  structural links and groups, and the hand-labeled links): every market gets a fair price,
+  the probability nearest its quote that obeys every link, and every connected group of
+  markets an incoherence score. Written to `data/fair/date=YYYY-MM-DD/HHMMSS-fair.parquet`.
 
 **The focused scan** polls the markets in verified cross-venue links, plus the other markets
 of their events (about 1,600), often enough to measure which venue moves first. It writes
@@ -71,6 +75,8 @@ scan.
 
 To rerun the checks on their own and backfill any scans not yet checked, stop the broad scan
 and run `uv run marlowe check`.
+Each broad scan prices its newest unpriced scans; `uv run marlowe coherence` prices every
+stored scan at once and runs beside the scanners (it reads only the exports).
 
 ## Finding links
 

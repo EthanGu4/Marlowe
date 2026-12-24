@@ -39,7 +39,7 @@ Write clean, readable code someone can understand on first read; a recruiter wil
 
 ## Tech stack
 
-Python 3.12 with `uv` · `httpx` (async) · DuckDB + Parquet · Polars · Altair + Streamlit dashboard · `sentence-transformers` (embeddings, cross-encoders, fine-tuning on CPU via PyTorch) · numpy + scipy (`linprog` for bundles, `optimize` for the coherence projection) · Typer CLI · pytest + hypothesis · ruff · mypy. Runs locally on a laptop (no NVIDIA GPU: models must train on CPU). Justify any new dependency.
+Python 3.12 with `uv` · `httpx` (async) · DuckDB + Parquet · Polars · Altair + Streamlit dashboard · `sentence-transformers` (embeddings, cross-encoders, fine-tuning on CPU via PyTorch) · numpy + scipy (`linprog` for bundles) · cvxpy with Clarabel (the coherence engine's convex solve) · Typer CLI · pytest + hypothesis · ruff · mypy. Runs locally on a laptop (no NVIDIA GPU: models must train on CPU). Justify any new dependency.
 
 ## Repository layout
 
@@ -52,7 +52,7 @@ marlowe/
   links/         # structural.py, verify.py, groups.py, labeled.py, embed.py, candidates.py
   labeling/      # the terminal labeler and relabeler
   checks/        # fees.py, pairs.py, lp_groups.py, violations.py
-  graph/         # the market graph and coherence engine (planned)
+  graph/         # constraints.py, prices.py, coherence.py, build.py, history.py (the market graph and coherence engine)
   ml/            # nli.py (zero-shot baseline); fine-tuned classifier, temporal model (planned)
   desk/          # paper trades, settlement, returns
   evaluate/      # funnel, finder precision, model scoring
@@ -71,6 +71,7 @@ uv run ruff check . && uv run ruff format .
 uv run mypy marlowe
 uv run marlowe scan            # broad scan: every market, every 5 min, then checks + paper desk
 uv run marlowe focus           # focused scan: linked markets only, every 30 s
+uv run marlowe coherence       # fair prices for every stored scan (the broad scan also prices new ones)
 uv run marlowe candidates | label | relabel TEXT | nli-label | report
 uv run streamlit run marlowe/app/main.py
 ```
