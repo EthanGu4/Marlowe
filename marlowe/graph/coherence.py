@@ -30,7 +30,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.optimize import minimize
+from scipy.optimize import Bounds, minimize, nnls
 
 from marlowe.graph.constraints import Constraint
 from marlowe.graph.prices import EDGE, QuotedProbability
@@ -39,6 +39,8 @@ logger = logging.getLogger(__name__)
 
 FEASIBILITY_TOLERANCE = 1e-7  # a solution may break a constraint by at most this much
 SOLVER_ITERATIONS = 500
+ACTIVE_TOLERANCE = 1e-7  # a constraint this close to its bound counts as tight
+KKT_TOLERANCE = 1e-6  # relative imbalance allowed in the optimality check
 
 
 @dataclass(frozen=True)
@@ -115,6 +117,26 @@ def _logit(x: np.ndarray) -> np.ndarray:
     return np.log(x) - np.log1p(-x)
 
 
+def is_optimal(q: np.ndarray, gradient: np.ndarray, a: np.ndarray, b: np.ndarray) -> bool:
+    """Check the optimality (KKT) conditions of a convex problem at a feasible point.
+
+    At the optimum, the pull of the objective (its gradient) is exactly balanced by the
+    constraints that are tight there: ``gradient + A_tight^T @ multipliers = 0`` with every
+    multiplier >= 0, where a market pinned at a bound counts as a tight constraint too. For a
+    convex problem that balance is a proof of optimality. Non-negative least squares finds
+    the best multipliers, and the point passes if they leave almost no imbalance. Each
+    multiplier is also the constraint's "price": how much incoherence that link absorbs.
+    """
+    tight = a[a @ q - b > -ACTIVE_TOLERANCE]
+    at_floor = np.eye(len(q))[q <= EDGE * 1.0001]
+    at_ceiling = np.eye(len(q))[q >= (1 - EDGE) * 0.9999]
+    pushes = np.vstack([tight, -at_floor, at_ceiling])
+    if len(pushes) == 0:
+        return bool(np.linalg.norm(gradient) <= KKT_TOLERANCE)
+    _, imbalance = nnls(pushes.T, -gradient)
+    return bool(imbalance <= KKT_TOLERANCE * max(1.0, float(np.linalg.norm(gradient))))
+
+
 def project(
     constraints: Sequence[Constraint], quotes: Mapping[str, QuotedProbability]
 ) -> dict[str, float] | None:
@@ -142,13 +164,15 @@ def project(
         p,
         jac=gradient,
         method="SLSQP",
-        bounds=[(EDGE, 1 - EDGE)] * len(markets),
+        bounds=Bounds(EDGE, 1 - EDGE),
         constraints=[{"type": "ineq", "fun": lambda q: b - a @ q, "jac": lambda q: -a}],
         options={"maxiter": SOLVER_ITERATIONS, "ftol": 1e-12},
     )
     q = np.clip(result.x, EDGE, 1 - EDGE)
     worst = float(np.max(a @ q - b))
-    if not result.success or worst > FEASIBILITY_TOLERANCE:
+    # SLSQP sometimes stops a hair from the optimum with "positive directional derivative",
+    # a precision quirk. Its answer is accepted only if it provably is optimal (see below).
+    if worst > FEASIBILITY_TOLERANCE or not (result.success or is_optimal(q, gradient(q), a, b)):
         logger.warning(
             "Coherence solve failed on %d markets (%s; worst violation %.2e)",
             len(markets),

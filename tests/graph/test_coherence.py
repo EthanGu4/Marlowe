@@ -1,10 +1,17 @@
 import math
 
+import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from marlowe.graph.coherence import binary_kl, coherent_prices, connected_components, project
+from marlowe.graph.coherence import (
+    binary_kl,
+    coherent_prices,
+    connected_components,
+    is_optimal,
+    project,
+)
 from marlowe.graph.constraints import graph_constraints
 from marlowe.graph.prices import QuotedProbability
 from tests.graph.helpers import excludes, exclusive_group, implies, quote, quotes
@@ -117,3 +124,19 @@ def test_fair_prices_obey_every_link_and_are_stable(
 def test_kl_is_zero_only_at_the_quote() -> None:
     assert binary_kl(0.3, 0.3) == 0
     assert binary_kl(0.31, 0.3) > 0
+
+
+def test_the_optimality_check_tells_the_optimum_from_a_merely_feasible_point() -> None:
+    # Title -> final with title 30%, final 25%: both meet at the average log-odds m.
+    a = np.array([[1.0, -1.0]])
+    b = np.array([0.0])
+    p = np.array([0.30, 0.25])
+
+    def gradient(q: np.ndarray) -> np.ndarray:
+        return np.log(q / (1 - q)) - np.log(p / (1 - p))
+
+    m = _sigmoid((_logit(0.30) + _logit(0.25)) / 2)
+    optimum = np.array([m, m])
+    assert is_optimal(optimum, gradient(optimum), a, b)
+    feasible_only = np.array([0.25, 0.25])  # obeys the link but moved only one market
+    assert not is_optimal(feasible_only, gradient(feasible_only), a, b)
