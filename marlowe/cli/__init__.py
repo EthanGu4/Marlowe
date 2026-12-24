@@ -1,7 +1,8 @@
 """Command-line entry point: ``marlowe <command>``.
 
 ``scan`` and ``check`` own the market database (see ``scanner``). ``focus`` polls linked
-markets and ``coherence`` backfills fair prices beside it, without touching the database.
+markets, ``coherence`` backfills fair prices and ``history`` downloads settled markets
+beside it, none of them touching the database.
 ``candidates``, ``label``, ``relabel`` and ``report`` are research steps (see ``research``):
 they read the scanner's markets export and write only the research database, so they run
 while the scanner keeps going.
@@ -35,13 +36,14 @@ def configure_logging(level: str) -> None:
 
 
 # Imported for their side effect: each module registers its commands on ``app``.
-from marlowe.cli import coherence, focus, local_model, research, scanner  # noqa: E402
+from marlowe.cli import coherence, focus, history, local_model, research, scanner  # noqa: E402
 
 __all__ = [
     "app",
     "coherence",
     "configure_logging",
     "focus",
+    "history",
     "local_model",
     "research",
     "scanner",
