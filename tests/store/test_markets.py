@@ -12,6 +12,7 @@ from marlowe.market_data import Market, Strike, StrikeType, Venue
 from marlowe.store.markets import (
     export_markets,
     load_markets,
+    read_market_events,
     read_market_export,
     record_results,
     upsert_markets,
@@ -122,3 +123,19 @@ def test_a_stored_result_survives_later_scans(connection: duckdb.DuckDBPyConnect
     upsert_markets(connection, [make_market()], utc_now())  # the open-market scan carries no result
     [market] = load_markets(connection, active_only=False)
     assert market.result == "yes"
+
+
+def test_market_events_list_only_open_markets(
+    connection: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    upsert_markets(
+        connection,
+        [
+            make_market(id="kalshi:OPEN", event_id="E"),
+            make_market(id="kalshi:SHUT", event_id="E", status="closed"),
+        ],
+        utc_now(),
+    )
+    export_markets(connection, tmp_path / "markets.parquet")
+    assert read_market_events(tmp_path / "markets.parquet") == {"kalshi:OPEN": "kalshi:E"}
+    assert read_market_events(tmp_path / "missing.parquet") == {}
