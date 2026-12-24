@@ -78,6 +78,20 @@ and run `uv run marlowe check`.
 Each broad scan prices its newest unpriced scans; `uv run marlowe coherence` prices every
 stored scan at once and runs beside the scanners (it reads only the exports).
 
+## Settled history
+
+```
+uv run marlowe history            # settled Kalshi markets with hourly quotes (resumable)
+uv run marlowe history --limit 50 # stop after 50 series
+```
+
+To score fair prices against real outcomes, `marlowe history` downloads markets that have
+already settled from Kalshi's public history: for every live series in the tracked categories,
+its recent events with two or more settled markets, each market's result, and its hourly bid
+and ask before the close. One file per series under `data/history/`; a series already there
+is skipped, so the download can be stopped and restarted. It runs beside both scanners on its
+own small request budget and never opens the database.
+
 ## Finding links
 
 These commands read the markets export the scanner writes (`data/markets.parquet`) and keep

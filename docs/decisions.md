@@ -423,3 +423,34 @@ January 2028. Real cross-venue disagreement, but long-dated gaps pay less than c
   desk already found, now seen as a whole graph.
 - Fair prices are stored per scan in `data/fair/date=.../HHMMSS-fair.parquet`. The broad scan
   prices its 12 newest unpriced scans each cycle; `marlowe coherence` backfills all of them.
+
+## 2026-12-24: The settled-history dataset (Kalshi)
+
+- **Why.** The coherence engine's test is whether fair prices beat market prices at predicting
+  how markets settle. That needs markets that have already settled, with the quotes they had
+  before. The scanner only started on 2026-12-22, so the venues' own history fills the gap.
+- **Kalshi serves what is needed.** `GET /events?series_ticker=...&status=settled
+  &with_nested_markets=true&min_close_ts=...` lists settled events with each market's
+  result; `GET /markets/candlesticks` gives hourly candles with the Yes bid and ask at each
+  hour's close, for up to 10,000 candles per request across many markets (the API's error
+  message says so). Sizes are not included, so this history scores forecasts and never prices
+  a trade (rule 4).
+- **Polymarket is weaker and comes later.** Its old CLOB price history is retired; the new
+  `data-api.polymarket.com/v2/prices-history` gives one price per hour (no bid or ask), in
+  windows of at most 15 days per request. Usable for Brier scores as a point forecast.
+- **What is fetched.** Series in the tracked categories that list an open event today (about
+  2,900 of Kalshi's 10,000 tracked; listing every dormant series would cost hours of requests
+  for nothing). Per series, its 8 most recent events that closed in the last 30 days and hold
+  two or more settled binary markets (a lone market has no link inside its event). Quotes from
+  at most 14 days before each close, and none after the close. Voided markets are dropped.
+- **Unfiltered listing is useless:** one day of settled Kalshi markets was 30,000+, 89% of
+  them auto-generated multi-event combos (`KXMVECROSSCATEGORY`). Going series by series
+  avoids them.
+- **Budget and resumability.** 1 request per second, a third Kalshi budget beside the broad
+  (4/s) and focused (1/s) scans. A busy series (NBA player points: 436 markets, 8 games,
+  6,500 two-sided hourly quotes) takes about 9 requests; most politics series have nothing
+  settled and take one. One file per series under `data/history/`; a series on disk is
+  skipped, so the download can stop and resume.
+- **Bias to keep in mind.** Choosing series that are alive today, and their most recent
+  events, favours recurring markets (sports, polls) over one-off political events. The
+  evaluation reports results by category for that reason.
