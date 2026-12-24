@@ -1,4 +1,4 @@
--- Marlowe research database: candidate pairs, hand labels and LLM judgements.
+-- Marlowe research database: candidate pairs, hand labels and model judgements.
 -- Kept apart from marlowe.duckdb so these commands never contend with the scanner for
 -- DuckDB's single-writer lock; markets come from the scanner's Parquet export.
 -- All timestamps are UTC, stored as TIMESTAMP without a zone; money is integer micro-dollars.
@@ -37,44 +37,7 @@ CREATE TABLE IF NOT EXISTS labels (
     PRIMARY KEY (market_a, market_b, labeler)
 );
 
--- One row per Message Batches submission, so an interrupted run can collect it later and
--- the spending cap counts its worst-case cost until it is collected.
-CREATE TABLE IF NOT EXISTS llm_batches (
-    batch_id        VARCHAR PRIMARY KEY,
-    model           VARCHAR NOT NULL,
-    prompt_version  VARCHAR NOT NULL,
-    request_count   INTEGER NOT NULL,
-    reserved_micros BIGINT NOT NULL,  -- upper bound on what the batch can cost
-    submitted_ts    TIMESTAMP NOT NULL,
-    collected_ts    TIMESTAMP
-);
-
--- The LLM cache and spend ledger: one row per pair sent, keyed by the request's custom id.
--- A succeeded row is reused while both rules hashes, the model and the prompt version match.
-CREATE TABLE IF NOT EXISTS llm_judgements (
-    custom_id          VARCHAR PRIMARY KEY,
-    batch_id           VARCHAR NOT NULL,
-    market_a           VARCHAR NOT NULL,
-    market_b           VARCHAR NOT NULL,
-    rules_hash_a       VARCHAR NOT NULL,
-    rules_hash_b       VARCHAR NOT NULL,
-    model              VARCHAR NOT NULL,
-    prompt_version     VARCHAR NOT NULL,
-    status             VARCHAR NOT NULL,  -- pending, succeeded, invalid, refused, truncated, failed
-    relation           VARCHAR,
-    confidence         DOUBLE,
-    evidence_ok        BOOLEAN,           -- every quoted line appears verbatim in the rules
-    response_json      VARCHAR,
-    error              VARCHAR,
-    input_tokens       BIGINT,
-    output_tokens      BIGINT,
-    cache_write_tokens BIGINT,
-    cache_read_tokens  BIGINT,
-    cost_micros        BIGINT,
-    received_ts        TIMESTAMP
-);
-
--- Judgements from local models (the free NLI baseline): no batches, cost or quotes.
+-- Judgements from local link classifiers, scored against the hand labels.
 CREATE TABLE IF NOT EXISTS model_judgements (
     market_a     VARCHAR NOT NULL,
     market_b     VARCHAR NOT NULL,

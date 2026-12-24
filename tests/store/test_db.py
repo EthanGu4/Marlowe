@@ -63,7 +63,7 @@ def test_reopening_an_existing_database_leaves_it_writable(tmp_path: Path) -> No
 def test_research_database_gets_its_own_tables(tmp_path: Path) -> None:
     research = connect_research(tmp_path / "research.duckdb")
     tables = {row[0] for row in research.execute("SHOW TABLES").fetchall()}
-    assert {"candidates", "labels", "llm_batches", "llm_judgements"} <= tables
+    assert {"candidates", "labels", "model_judgements"} <= tables
     assert "markets" not in tables
     [(version,)] = research.execute("SELECT max(version) FROM schema_version").fetchall()
     assert version == RESEARCH_SCHEMA.version

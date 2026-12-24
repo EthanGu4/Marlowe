@@ -33,5 +33,5 @@ def test_relabeling_a_pair_replaces_the_answer(tmp_path: Path) -> None:
 
 def test_only_the_requested_labeler(tmp_path: Path) -> None:
     research = connect_research(tmp_path / "research.duckdb")
-    save_label(research, replace(LABEL, labeler="llm"))
+    save_label(research, replace(LABEL, labeler="model"))
     assert load_labels(research) == []
